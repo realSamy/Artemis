@@ -12,7 +12,8 @@ import { AppPageHeader } from '@/components/app-page-header'
 import { DashboardTopBar } from '@/components/dashboard/dashboard-top-bar'
 import { ActivityFluxChart } from '@/components/dashboard/activity-flux-chart'
 import { WorkingAgentsCard } from '@/components/dashboard/working-agents-card'
-import { Swords, Crosshair, Flame, ShieldAlert, MoreHorizontal } from 'lucide-react'
+import { SystemWellnessLayout } from '@/components/dashboard/system-wellness-layout'
+import { Swords, Crosshair, Flame, ShieldAlert, PieChart, Activity } from 'lucide-react'
 
 async function getStats() {
   try {
@@ -99,6 +100,9 @@ export default async function DashboardPage() {
   const criticalCount =
     stats.findings.find((f: { severity: string }) => f.severity === 'critical')?.count ?? 0
 
+  const totalEvents = stats.auditStats.reduce((acc: number, s: { count: number }) => acc + s.count, 0)
+  const avgEventsPerHour = stats.auditStats.length > 0 ? totalEvents / stats.auditStats.length : 0
+
   const totalSev = severityData.reduce((s, x) => s + x.value, 0) || 1
   const breakdown = severityData.map(d => ({
     ...d,
@@ -115,7 +119,7 @@ export default async function DashboardPage() {
   const userEmail = session?.user?.email ?? 'Signed in'
 
   return (
-    <div className="space-y-8">
+    <div className="flex flex-col gap-6">
       <DashboardTopBar userName={userName} userEmail={userEmail} />
 
       <AppPageHeader
@@ -129,45 +133,56 @@ export default async function DashboardPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="flex flex-col gap-4">
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <WorkingAgentsCard />
+          <SystemWellnessLayout 
+            totalEvents={totalEvents}
+            avgEventsPerHour={avgEventsPerHour}
+            criticalCount={criticalCount}
+            totalFindings={totalFindings}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Primary insight card */}
         <Card className="relative overflow-hidden lg:col-span-5">
-          <button
-            type="button"
-            className="absolute right-5 top-5 rounded-full p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600"
-            aria-label="Card menu"
-          >
-            <MoreHorizontal className="h-5 w-5" />
-          </button>
           <CardHeader className="pb-0 pt-6">
             <div className="flex items-start justify-between gap-4 pr-10">
               <div>
-                <CardTitle className="text-lg">Finding mix</CardTitle>
-                <CardDescription>By severity across the database</CardDescription>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <div className="bg-zinc-50 p-2 rounded-full text-zinc-800">
+                    <PieChart className="h-4 w-4" />
+                  </div>
+                  Finding mix
+                </CardTitle>
+                <CardDescription className="ml-10">By severity across the database</CardDescription>
               </div>
               <div className="text-right">
                 <p className="text-3xl font-bold tabular-nums tracking-tight text-zinc-900">{totalFindings}</p>
                 <p className="text-xs font-medium text-zinc-500">Total Findings</p>
-                {criticalCount > 0 && (
-                  <span className="mt-2 inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-red-200">
-                    {criticalCount} critical
-                  </span>
-                )}
               </div>
             </div>
           </CardHeader>
           <CardContent className="space-y-6 pt-4">
             <SeverityPie data={severityData} />
-            <div className="space-y-3">
+            <div className="space-y-5">
               {breakdown.map(row => (
-                <div key={row.name} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-xs font-medium">
-                    <span className="capitalize text-zinc-600">{row.name}</span>
-                    <span className="tabular-nums text-zinc-900">
-                      {row.value} · {row.pct}%
+                <div key={row.name} className="space-y-2">
+                  <div className="flex items-end justify-between leading-none">
+                    <span className="text-[32px] font-medium tracking-tight text-zinc-900">
+                      {row.pct}<span className="text-xl text-zinc-400 font-normal">%</span>
+                    </span>
+                    <span className="flex items-center gap-1.5 text-[13px] font-semibold text-zinc-800 tracking-tight pb-1 capitalize">
+                      {row.name}
+                      <span className="text-zinc-400 font-medium ml-1 text-xs">({row.value})</span>
+                      <span 
+                        className="h-2 w-2 rounded-full block ml-1" 
+                        style={{ backgroundColor: SEVERITY_COLORS[row.name] ?? '#a1a1aa' }} 
+                      />
                     </span>
                   </div>
-                  <div className="h-2 overflow-hidden rounded-full bg-zinc-100">
+                  <div className="h-3 overflow-hidden rounded-full bg-zinc-100">
                     <div
                       className="h-full rounded-full transition-all"
                       style={{
@@ -208,17 +223,15 @@ export default async function DashboardPage() {
           </div>
 
           <Card className="relative flex-1">
-            <button
-              type="button"
-              className="absolute right-5 top-5 rounded-full p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600"
-              aria-label="Card menu"
-            >
-              <MoreHorizontal className="h-5 w-5" />
-            </button>
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 pb-2">
               <div>
-                <CardTitle className="text-lg">Agent Activity</CardTitle>
-                <CardDescription>Audit events per hour (24h)</CardDescription>
+                <CardTitle className="text-lg flex items-center gap-2">
+                  <div className="bg-zinc-50 p-2 rounded-full text-zinc-800">
+                    <Activity className="h-4 w-4" />
+                  </div>
+                  Agent Activity
+                </CardTitle>
+                <CardDescription className="ml-10">Audit events per hour (24h)</CardDescription>
               </div>
               <Button variant="secondary" size="sm" className="rounded-full" type="button">
                 This week
@@ -264,7 +277,7 @@ export default async function DashboardPage() {
         </div>
       </div>
 
-      <WorkingAgentsCard />
+      </div>
     </div>
   )
 }
@@ -284,13 +297,6 @@ function MiniStat({
 }) {
   return (
     <Card className="relative overflow-hidden">
-      <button
-        type="button"
-        className="absolute right-4 top-4 rounded-full p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600"
-        aria-label="Card menu"
-      >
-        <MoreHorizontal className="h-4 w-4" />
-      </button>
       <CardContent className="pt-6">
         <div className={cn('flex h-11 w-11 items-center justify-center rounded-xl', iconBg)}>
           <Icon className="h-5 w-5" aria-hidden />

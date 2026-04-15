@@ -1,4 +1,4 @@
-import { Zap, MoreHorizontal } from 'lucide-react'
+import { Zap } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { db } from '@/lib/db'
 
@@ -54,7 +54,6 @@ export async function WorkingAgentsCard() {
           </div>
           <span className="font-bold text-[15px] text-zinc-900">Agent Workload</span>
         </div>
-        <MoreHorizontal className="h-5 w-5 text-zinc-400" />
       </div>
 
       <div className="flex items-baseline gap-2 mb-6">

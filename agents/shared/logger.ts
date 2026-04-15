@@ -44,11 +44,13 @@ export function createLogger(agentName: string) {
     ): Promise<string> {
       const id = uuid()
       const timestamp = new Date().toISOString()
+      const finalCampaignId = campaignId ?? process.env.ARTEMIS_ACTIVE_CAMPAIGN_ID ?? null
+
       try {
         await db.query(
           `INSERT INTO audit_log (id, timestamp, agent_name, tool_name, input, output, campaign_id, duration_ms)
            VALUES ($1, NOW(), $2, $3, $4, $5, $6, $7)`,
-          [id, agentName, toolName, JSON.stringify(input), JSON.stringify(output), campaignId ?? null, durationMs]
+          [id, agentName, toolName, JSON.stringify(input), JSON.stringify(output), finalCampaignId, durationMs]
         )
         // Fire-and-forget publish to Redis for frontend live updates
         publish('audit_stream', {
@@ -58,7 +60,7 @@ export function createLogger(agentName: string) {
           tool_name: toolName,
           input,
           output,
-          campaign_id: campaignId ?? null,
+          campaign_id: finalCampaignId,
           duration_ms: durationMs,
         }).catch(() => {})
       } catch (err) {
