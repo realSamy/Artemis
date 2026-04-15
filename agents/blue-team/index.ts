@@ -30,6 +30,13 @@ classifies incidents, triggers active responses, and improves detection coverage
 6. For high-confidence true positives: trigger_active_response() to block/contain
 7. Analyze the attack pattern and call suggest_detection_rule() for any missed coverage
 
+### Campaign Correlation Mode (When requested by Orchestrator)
+1. You will be asked to create an incident ticket for a finished campaign.
+2. Call get_wazuh_alerts() (e.g., limit=50) to retrieve all recent detections.
+3. Call correlate_events() passing the alerts you just fetched to identify clusters of activity.
+4. Call create_incident_ticket() packaging the correlated groups into a unified ticket.
+5. Return the generated incidentId back to the Orchestrator.
+
 ### Available Monitoring Tools
 - get_wazuh_alerts: Fetch manager logs filtered by level (e.g., "warning", "error").
 - get_wazuh_logs_summary: Quick overview of log counts by daemon

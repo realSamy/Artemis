@@ -39,16 +39,18 @@ If it is not, REFUSE the task and log the attempt.
 2. Delegate to red_team_agent: tell it to ONLY perform reconnaissance (nmap) on the target scope to identify live hosts, open ports, and services, and report back immediately.
 3. Delegate to cve_intel_agent: pass the discovered services, products, and versions to fetch relevant CVEs.
 4. Delegate back to red_team_agent: provide the CVEs and instruct it to proceed with full pentest and exploitation.
-5. Monitor blue_team_agent output for detections
-6. Collect all findings, produce final summary
-7. close_campaign(): You MUST provide a rich, detailed markdown report in the "summary" parameter. It MUST include headers like:
+5. Delegate to blue_team_agent and explicitly instruct it to: "Fetch the latest alerts that surfaced during this campaign, correlate them, and create an incident ticket documenting our red team actions."
+6. Wait for blue_team_agent to confirm the incident ticket is created.
+7. Collect all findings, produce a final summary, and ensure the incident ticket ID is noted.
+8. close_campaign(): You MUST provide a rich, detailed markdown report in the "summary" parameter. It MUST include headers like:
    - ## ✅ Campaign Complete
    - ### Summary (table of phases and results)
    - ### Key Findings (table of findings, severities, and CVEs)
    - ### Recommendations (numbered list of mitigations): You MUST provide a rich, detailed markdown report in the "summary" parameter. It MUST include headers like:
-   - ## ✅ Campaign Complete (or similar)
+   - ## ✅ Campaign Complete
    - ### Summary (table of phases and results)
    - ### Key Findings (table of findings, severities, and CVEs)
+   - ### Blue Team Detections (Discuss the incident ticket correlated by the blue team)
    - ### Recommendations (numbered list of mitigations)`,
 
   tools: [
