@@ -436,3 +436,34 @@ Run migrations in order (001 → 004). Migration 004 creates TimescaleDB hyperta
 ## License
 
 Private — All rights reserved.
+### Ollama networking in Docker
+
+If you are running Ollama on your host machine and your agents are running inside Docker, ensure that your `.env` configures `OLLAMA_API_BASE` correctly. Do **not** use `http://localhost:11434` as `localhost` resolves to the container itself.
+
+Instead, use:
+```env
+OLLAMA_API_BASE=http://host.docker.internal:11434
+```
+
+### Next.js React Hydration & Audit Log UI Crashes (Date Mismatch)
+
+If the Admin Panel streams logs correctly in Development mode but crashes the React array map (blank screen) in the production Docker container, this is caused by a Timezone mismatch. The Node Server inside Docker runs in UTC, whilst the User's browser runs in their local timezone.
+
+Avoid raw `new Date().toLocaleString()` directly within Server or Client component rendering paths. Use the custom `<ClientDate />` hydration-safe component which defers the date rendering until `useEffect` mount.
+
+
+### Ollama networking in Docker
+
+If you are running Ollama on your host machine and your agents are running inside Docker, ensure that your `.env` configures `OLLAMA_API_BASE` correctly. Do **not** use `http://localhost:11434` as `localhost` resolves to the container itself.
+
+Instead, use:
+```env
+OLLAMA_API_BASE=http://host.docker.internal:11434
+```
+
+### Next.js React Hydration & Audit Log UI Crashes (Date Mismatch)
+
+If the Admin Panel streams logs correctly in Development mode but crashes the React array map (blank screen) in the production Docker container, this is caused by a Timezone mismatch. The Node Server inside Docker runs in UTC, whilst the User's browser runs in their local timezone.
+
+Avoid raw `new Date().toLocaleString()` directly within Server or Client component rendering paths. Use the custom `<ClientDate />` hydration-safe component which defers the date rendering until `useEffect` mount.
+

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { db } from '@/lib/db'
-import { AgentFeed } from '@/components/agent-feed'
+
 import { FindingCard } from '@/components/finding-card'
 import { formatDate } from '@/lib/utils'
 import { notFound } from 'next/navigation'
@@ -10,7 +10,7 @@ import {
   Calendar,
   Crosshair,
   Gauge,
-  Radar,
+
   User,
   Activity,
 } from 'lucide-react'
@@ -104,7 +104,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
 
   return (
     <div className="space-y-10 pb-12">
-      {isPending && <AutoRefresh interval={3000} />}
+      {isPending && <AutoRefresh interval={10000} />}
       <div className="space-y-5">
         <Link
           href="/campaigns"
@@ -213,19 +213,7 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
         </div>
       </header>
 
-      {campaign.status === 'running' && (
-        <section aria-label="Live feed" className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Radar className="h-4 w-4 text-zinc-500" aria-hidden />
-            <h2 className="text-lg font-semibold tracking-tight text-zinc-900">Live agent feed</h2>
-          </div>
-          <Card className="overflow-hidden border-zinc-200/90 bg-white p-0 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-            <CardContent className="p-0">
-              <AgentFeed campaignId={id} />
-            </CardContent>
-          </Card>
-        </section>
-      )}
+
 
       <section id="campaign-findings" className="scroll-mt-28 space-y-5">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-200/80 pb-4">

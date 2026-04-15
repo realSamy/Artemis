@@ -58,7 +58,7 @@ export function ClientAuditList({ initialRows }: { initialRows: Record<string, u
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-zinc-500">
                       <span className="font-mono tabular-nums bg-white px-2 py-0.5 rounded border border-zinc-200 shadow-sm text-zinc-700">
-                        {formattedDateTime}
+                        <span suppressHydrationWarning>{formattedDateTime}</span>
                       </span>
                       <span className="text-zinc-300">·</span>
                       <span className="tabular-nums">{duration} ms</span>

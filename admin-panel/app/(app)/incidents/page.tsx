@@ -60,7 +60,7 @@ export default async function IncidentsPage() {
                     </div>
                     <div className="mt-6 flex flex-col items-start gap-4">
                       <div className="text-xs text-zinc-500">
-                        Created: {new Date(inc.createdAt).toLocaleString()}
+                        Created: <span suppressHydrationWarning>{new Date(inc.createdAt).toLocaleString()}</span>
                       </div>
                       <CloseIncidentButton id={inc.id} status={inc.status} />
                     </div>

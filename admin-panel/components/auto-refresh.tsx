@@ -1,18 +1,23 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useEffect } from 'react'
+import { useEffect, useTransition } from 'react'
 
 export function AutoRefresh({ interval = 5000 }: { interval?: number }) {
   const router = useRouter()
+  const [isPending, startTransition] = useTransition()
 
   useEffect(() => {
     const id = setInterval(() => {
-      router.refresh()
+      if (!isPending && document.visibilityState === 'visible') {
+        startTransition(() => {
+          router.refresh()
+        })
+      }
     }, interval)
 
     return () => clearInterval(id)
-  }, [router, interval])
+  }, [router, interval, isPending])
 
   return null
 }
