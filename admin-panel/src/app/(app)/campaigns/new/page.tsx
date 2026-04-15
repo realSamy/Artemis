@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, ChevronDown, Crosshair, Info, ListChecks, Radar } from 'lucide-react'
+import { ArrowLeft, Crosshair, Info, ListChecks, Radar, ScanLine, Zap, Flame, ShieldOff, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
@@ -24,7 +24,7 @@ export default function NewCampaignPage() {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!name.trim() || !scope.trim()) return
 
@@ -134,25 +134,38 @@ export default function NewCampaignPage() {
               </div>
 
               <div>
-                <label htmlFor="campaign-risk" className={labelClass}>
-                  Max risk level
-                </label>
-                <div className="relative mt-2">
-                  <select
-                    id="campaign-risk"
-                    value={maxRisk}
-                    onChange={e => setMaxRisk(e.target.value)}
-                    className={cn(fieldBase, 'cursor-pointer appearance-none pr-10')}
-                  >
-                    <option value="low">Low — Scan only, no exploitation</option>
-                    <option value="medium">Medium — Non-destructive exploitation</option>
-                    <option value="high">High — Full exploitation with approval gates</option>
-                    <option value="critical">Critical — Sensitive actions require approval</option>
-                  </select>
-                  <ChevronDown
-                    className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400"
-                    aria-hidden
-                  />
+                <p className={labelClass}>Max risk level</p>
+                <div className="mt-2 flex flex-col gap-2">
+                  {([
+                    { value: 'low',      label: 'Low',      desc: 'Scan only, no exploitation',            Icon: ScanLine,  iconBg: 'bg-lime-100',   iconColor: 'text-lime-700',   activeBorder: 'border-lime-500',   activeBg: 'bg-lime-50',   activeIcon: 'bg-lime-500 text-white',  activeLabel: 'text-lime-900',  activeDesc: 'text-lime-700'  },
+                    { value: 'medium',   label: 'Medium',   desc: 'Non-destructive exploitation',          Icon: Zap,       iconBg: 'bg-amber-100',  iconColor: 'text-amber-700',  activeBorder: 'border-amber-400',  activeBg: 'bg-amber-50',  activeIcon: 'bg-amber-400 text-white', activeLabel: 'text-amber-900', activeDesc: 'text-amber-700' },
+                    { value: 'high',     label: 'High',     desc: 'Full exploitation with approval gates', Icon: Flame,     iconBg: 'bg-orange-100', iconColor: 'text-orange-700', activeBorder: 'border-orange-500', activeBg: 'bg-orange-50', activeIcon: 'bg-orange-500 text-white', activeLabel: 'text-orange-900', activeDesc: 'text-orange-700' },
+                    { value: 'critical', label: 'Critical', desc: 'Sensitive actions require approval',    Icon: ShieldOff, iconBg: 'bg-red-100',    iconColor: 'text-red-700',    activeBorder: 'border-red-500',    activeBg: 'bg-red-50',    activeIcon: 'bg-red-600 text-white',   activeLabel: 'text-red-900',   activeDesc: 'text-red-600'   },
+                  ] as const).map(({ value, label, desc, Icon, iconBg, iconColor, activeBorder, activeBg, activeIcon, activeLabel, activeDesc }) => {
+                    const selected = maxRisk === value
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setMaxRisk(value)}
+                        className={cn(
+                          'flex items-center gap-4 rounded-xl border px-4 py-3.5 text-left transition-all',
+                          selected
+                            ? cn('shadow-sm', activeBorder, activeBg)
+                            : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50/60',
+                        )}
+                      >
+                        <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors', selected ? activeIcon : iconBg)}>
+                          <Icon className={cn('h-4 w-4', selected ? 'text-white' : iconColor)} aria-hidden />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className={cn('block text-sm font-semibold', selected ? activeLabel : 'text-zinc-900')}>{label}</span>
+                          <span className={cn('block text-xs leading-relaxed', selected ? activeDesc : 'text-zinc-500')}>{desc}</span>
+                        </span>
+                        {selected && <CheckCircle2 className={cn('h-4 w-4 shrink-0', activeLabel)} aria-hidden />}
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
 

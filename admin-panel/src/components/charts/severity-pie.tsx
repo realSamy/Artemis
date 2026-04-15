@@ -1,6 +1,7 @@
 'use client'
 
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts'
+import { useState, useEffect } from 'react'
 
 interface SeverityData {
   name: string
@@ -16,12 +17,25 @@ const COLORS: Record<string, string> = {
 }
 
 export function SeverityPie({ data }: { data: SeverityData[] }) {
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+
   // Filter out 0 counts to avoid empty invisible paths rendering
   const activeData = data.filter(d => d.value > 0);
 
+  if (activeData.length === 0) {
+    return (
+      <div className="h-64 w-full flex items-center justify-center px-6">
+        <p className="text-sm text-zinc-400 text-center leading-relaxed">
+          Run your first campaign to get severity mix for your target scope
+        </p>
+      </div>
+    )
+  }
+
   return (
     <div className="h-64 w-full relative">
-      <ResponsiveContainer width="100%" height="100%">
+      {!mounted ? null : <ResponsiveContainer width="100%" height="100%">
         <PieChart>
           <foreignObject x="calc(50% - 40px)" y="calc(39% - 40px)" width="80" height="80">
             <div className="relative flex h-full w-full items-center justify-center rounded-full bg-white shadow-[0_0_24px_rgba(0,0,0,0.04)] border border-zinc-100">
@@ -89,7 +103,7 @@ export function SeverityPie({ data }: { data: SeverityData[] }) {
             }}
           />
         </PieChart>
-      </ResponsiveContainer>
+      </ResponsiveContainer>}
     </div>
   )
 }

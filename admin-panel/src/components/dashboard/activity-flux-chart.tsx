@@ -9,7 +9,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts'
-import type { ReactElement } from 'react'
+import { useState, useEffect, type ReactElement } from 'react'
 
 export type ActivityBarDatum = { label: string; value: number; highlight?: boolean }
 
@@ -39,9 +39,12 @@ function ActivityTooltip({
 }
 
 export function ActivityFluxChart({ data }: { data: ActivityBarDatum[] }) {
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+
   return (
     <div className="h-[230px] w-full pt-4">
-      <ResponsiveContainer width="100%" height="100%">
+      {!mounted ? null : <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={data} margin={{ top: 10, right: 0, left: -20, bottom: 0 }}>
           <defs>
             <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
@@ -89,7 +92,7 @@ export function ActivityFluxChart({ data }: { data: ActivityBarDatum[] }) {
             }}
           />
         </AreaChart>
-      </ResponsiveContainer>
+      </ResponsiveContainer>}
     </div>
   )
 }
