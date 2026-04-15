@@ -1,5 +1,6 @@
 import { FunctionTool } from '@google/adk'
 import { z } from 'zod/v4'
+import { db } from '../../shared/db-client.js'
 import {
   kesExec,
   kesStartBackground,
@@ -28,7 +29,8 @@ Use this for:
   - Any command in the allowlist that doesn't have a dedicated tool
 
 CRITICAL RULES FOR EXPLOITS & SCRIPTS:
-- If you are going to run a script (e.g., from ExploitDB like /usr/share/exploitdb/...), ALWAYS analyze its source code FIRST (using "cat <filepath>") to understand its exact requirements, parameters, and flags.
+- If you are going to run a script that performs an exploit (e.g., from ExploitDB like /usr/share/exploitdb/...), MUST set isExploit to true and provide an approvalId.
+- ALWAYS analyze its source code FIRST (using "cat <filepath>") to understand its exact requirements, parameters, and flags before exploiting.
 - NEVER run a command that expects interactive user input. If a script requires interaction, use "sed" or "awk" to modify it, or pipe input into it.
 - When using head/tail, use standard POSIX flags like "head -n 50" instead of "head -50" to prevent unknown option errors.
 
@@ -36,14 +38,41 @@ The command must be in the Kali service allowlist. Use the specific scan tools (
 when available, as they provide parsed output.`,
   parameters: z.object({
     command: z.string().describe('Shell command to execute'),
-    timeout: z.number().optional().describe('Timeout in seconds (default 60)'),
+    timeout: z.number().optional().describe('Timeout in seconds (default 60)'), 
     campaignId: z.string().optional().describe('Current campaign ID'),
+    isExploit: z.boolean().optional().describe('Set to true if this command is executing an exploit. Defaults to false.'),
+    approvalId: z.string().optional().describe('The UUID of the approved request from your database (REQUIRED if isExploit is true).'),
   }),
-  execute: async ({ command, timeout, campaignId }) => {
+  execute: async ({ command, timeout, campaignId, isExploit, approvalId }) => {
+    if (isExploit) {
+      if (!approvalId) {
+        return {
+          error: 'This is an exploit command but no approvalId was provided. You MUST request an approval first using request_approval, wait for the user to approve it, and then pass the approvalId here.',
+        }
+      }
+
+      const res = await db.query(
+        'SELECT status FROM approval_requests WHERE id = $1',
+        [approvalId],
+      )
+
+      if (res.rows.length === 0) {
+        return {
+          error: `Approval ID ${approvalId} not found in database. You must request approval first.`,
+        }
+      }
+
+      if (res.rows[0].status !== 'approved') {
+        return {
+          error: `Approval ID ${approvalId} is not approved. Current status: ${res.rows[0].status}. Please wait for user approval.`,
+        }
+      }
+    }
+
     const start = Date.now()
-    
+
     let execCmd = command.trim()
-    if (!execCmd.startsWith('bash -c') && !execCmd.startsWith('sh -c')) {
+    if (!execCmd.startsWith('bash -c') && !execCmd.startsWith('sh -c')) {       
       execCmd = `bash -c ${JSON.stringify(command)}`
     }
 

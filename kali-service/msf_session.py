@@ -55,12 +55,31 @@ class MsfSession:
             timeout=self.DEFAULT_TIMEOUT,
             dimensions=(50, 220),
         )
-        idx = self._child.expect(self.PROMPTS, timeout=90)
-        return {
-            "session_id": self.session_id,
-            "status": "started",
-            "initial_prompt": self.PROMPTS[idx],
-        }
+        try:
+            idx = self._child.expect(self.PROMPTS, timeout=90)
+            return {
+                "session_id": self.session_id,
+                "status": "started",
+                "initial_prompt": self.PROMPTS[idx],
+            }
+        except pexpect.EOF:
+            error_msg = self._child.before.strip() if self._child.before else "Process exited unexpectedly (EOF) possibly due to OOM or crash."
+            logger.error(f"MSF session failed to start: {error_msg}")
+            self._child.close(force=True)
+            return {
+                "session_id": self.session_id,
+                "status": "failed",
+                "error": error_msg
+            }
+        except pexpect.TIMEOUT:
+            error_msg = self._child.before.strip() if self._child.before else "Timed out waiting for prompt."
+            logger.error(f"MSF session timed out on start: {error_msg}")
+            self._child.close(force=True)
+            return {
+                "session_id": self.session_id,
+                "status": "failed",
+                "error": error_msg
+            }
 
     def run(self, command: str, timeout: Optional[int] = None,
             custom_prompt: Optional[str] = None) -> dict:

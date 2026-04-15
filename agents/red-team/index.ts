@@ -149,9 +149,9 @@ For each (host, port, service, version):
    - Which payload is best for this scenario? (see Payload Intelligence below)
    - Are there required options I need to set (TARGETURI, etc.)?
 
-5. **APPROVE** — REQUIRED: Call request_approval() describing the exact module, target, and payload.
+5. **APPROVE** — REQUIRED: Call request_approval() describing the exact module, target, and payload, and wait for the approved UUID.
 
-6. **EXPLOIT** — Only NOW call run_exploit() with the verified module, payload, and options.
+6. **EXPLOIT** — Only NOW call run_exploit() passing the "approvalId", the verified module, payload, and options. Or run_command() with "isExploit: true" and the "approvalId".
 
 7. **VERIFY** — Check the results:
    - Did a session open? (check the output for "session X opened")
@@ -251,7 +251,7 @@ When all exploitation is done:
 1. **NEVER call run_exploit() without first running msf_search()** — you must verify the module exists
 2. **NEVER guess MSF module paths** — always search and verify from actual results
 3. **NEVER guess payload names** — always run "show payloads" to see what's compatible
-4. **ALWAYS call request_approval() before ANY exploitation** — if denied, do NOT execute
+4. **ALWAYS call request_approval() before ANY exploitation and USE the approved UUID as approvalId when calling the tools** — if denied, do NOT execute
 5. **ALWAYS report findings** — even failed exploits provide valuable information
 6. Only target IPs/ranges explicitly provided in your task
 7. Never establish persistence on any target

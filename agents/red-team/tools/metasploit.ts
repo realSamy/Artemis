@@ -2,6 +2,7 @@ import { FunctionTool } from '@google/adk'
 import { z } from 'zod/v4'
 import { msfStart, msfRun, msfClose, kesGetLhost } from '../../shared/kes-client.js'
 import { createLogger } from '../../shared/logger.js'
+import { db } from '../../shared/db-client.js'
 
 const logger = createLogger('red_team_agent')
 
@@ -152,8 +153,17 @@ IMPORTANT CRITICAL RULES:
     lport: z.number().optional().describe('Listener port for reverse payloads (default 4444)'),
     skipLhost: z.boolean().optional().describe('Set true for bind/interactive payloads that do NOT need LHOST (e.g. cmd/unix/interact)'),
     campaignId: z.string().optional().describe('Current campaign ID'),
+    approvalId: z.string().describe('The UUID of an APPROVED request returned by request_approval(). This is strictly required for exploits. Call request_approval first.'),
   }),
-  execute: async ({ module, rhosts, target, port, payload, options, lhost, lport, skipLhost, campaignId }) => {
+  execute: async ({ module, rhosts, target, port, payload, options, lhost, lport, skipLhost, campaignId, approvalId }) => {
+    if (!approvalId) {
+      return { error: 'Access Denied: You MUST provide an approvalId from a successful request_approval() call before running an exploit.' }
+    }
+    const row = await db.query('SELECT status FROM approval_requests WHERE id = $1', [approvalId])
+    if (row.rows[0]?.status !== 'approved') {
+      return { error: `Access Denied: approvalId ${approvalId} is not approved or is invalid. Call request_approval() and wait for approval.` }
+    }
+    
     const start = Date.now()
     let sessionId = await _getOrCreateSession(campaignId ?? 'default')
 
