@@ -64,28 +64,12 @@ cp .env.example .env
 Ensure you rigorously configure your variables within `.env` (See the Environment Configuration chapter).
 
 ### Deployment
-Bring up the foundational storage routing components:
+Bring up the entire orchestrated platform with a single command (Building the dependencies will take 15-30 minutes):
 ```bash
-docker compose up -d postgres redis wazuh-manager
+docker compose up -d --build
 ```
-Allow approximately 60 seconds for the database to complete initialization. Run the fundamental database migrations. (Note: These may automatically execute via the `docker-entrypoint` volume mounting, but manual verification provides safety guarantees):
-```bash
-docker compose exec postgres psql -U artemis -d artemis -f /docker-entrypoint-initdb.d/001_init.sql
-docker compose exec postgres psql -U artemis -d artemis -f /docker-entrypoint-initdb.d/002_cve_queue.sql
-docker compose exec postgres psql -U artemis -d artemis -f /docker-entrypoint-initdb.d/003_audit.sql
-docker compose exec postgres psql -U artemis -d artemis -f /docker-entrypoint-initdb.d/004_timescale.sql
-docker compose exec postgres psql -U artemis -d artemis -f /docker-entrypoint-initdb.d/005_users.sql
-```
+> **Note:** The PostgreSQL database will automatically initialize all required schemas (`/docker-entrypoint-initdb.d/`). The orchestrated dependency graph ensures that the Node.js applications wait for the database, Redis, and Kali service to become fully healthy before starting.
 
-Deploy the Kali Execution container (Building the dependencies will take 15-30 minutes):
-```bash
-docker compose up -d kali-service
-```
-
-Launch the Node.js application stack:
-```bash
-docker compose up -d admin-panel agents
-```
 The Administrator Dashboard is now accessible at `http://localhost:3000`.
 
 ## 6. Local Development Deployment
