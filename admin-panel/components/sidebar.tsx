@@ -56,9 +56,13 @@ export function Sidebar({
       )}
     >
       <div className="px-6 pb-2 pt-7">
-        <Link href="/dashboard" className="inline-flex items-baseline gap-0.5">
-          <span className="text-xl font-bold tracking-tight text-white">artemis</span>
-          <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-zinc-500">soc</span>
+        <Link href="/dashboard" className="inline-flex items-center gap-2.5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.svg" alt="Logo" className="h-7 w-auto" />
+          <div className="inline-flex items-baseline gap-0.5">
+            <span className="text-xl font-bold tracking-tight text-white">artemis</span>
+            <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-zinc-500">ai</span>
+          </div>
         </Link>
       </div>
 

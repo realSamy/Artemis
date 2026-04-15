@@ -103,13 +103,14 @@ export function SetupForm() {
     <PublicAuthFrame
       hero={
         <div className="text-center sm:text-left">
-          <p className="flex items-center justify-center gap-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-white sm:justify-start">
-            <span
-              className="size-2 shrink-0 rounded-full bg-lime-500 shadow-[0_0_0_3px_rgba(163,230,53,0.45)]"
-              aria-hidden
-            />
-            ARTEMIS
-          </p>
+          <div className="flex items-center justify-center gap-2.5 sm:justify-start">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.svg" alt="Logo" className="h-7 w-auto" />
+            <div className="inline-flex items-baseline gap-0.5">
+              <span className="text-xl font-bold tracking-tight text-white">artemis</span>
+              <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-zinc-500">ai</span>
+            </div>
+          </div>
           <h1 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">First-time setup</h1>
           <p className="mx-auto mt-2 max-w-md text-base leading-relaxed text-white/75 sm:mx-0">
             Create the administrator account for this installation. You can add a profile photo now or later in
