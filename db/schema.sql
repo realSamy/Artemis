@@ -1,0 +1,151 @@
+-- ARTEMIS — Canonical Database Schema
+-- PostgreSQL 17 + TimescaleDB
+
+CREATE EXTENSION IF NOT EXISTS timescaledb;
+CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
+
+-- ── Campaigns ──────────────────────────────────────────────────────
+CREATE TABLE campaigns (
+  id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  name            TEXT NOT NULL,
+  target_scope    TEXT[] NOT NULL,
+  status          TEXT NOT NULL DEFAULT 'queued'
+                  CHECK (status IN ('queued','running','paused','completed','failed')),
+  max_risk_level  TEXT NOT NULL DEFAULT 'high'
+                  CHECK (max_risk_level IN ('low','medium','high','critical')),
+  created_by      TEXT NOT NULL,
+  started_at      TIMESTAMPTZ,
+  ended_at        TIMESTAMPTZ,
+  findings_count  INTEGER NOT NULL DEFAULT 0,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ── Findings ──────────────────────────────────────────────────────
+CREATE TABLE findings (
+  id               UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  campaign_id      UUID NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  cve_id           TEXT,
+  title            TEXT NOT NULL,
+  description      TEXT NOT NULL,
+  affected_host    TEXT NOT NULL,
+  affected_service TEXT NOT NULL,
+  cvss_score       NUMERIC(4,1) NOT NULL,
+  severity         TEXT NOT NULL
+                   CHECK (severity IN ('info','low','medium','high','critical')),
+  evidence         JSONB NOT NULL DEFAULT '{}',
+  remediation      TEXT NOT NULL,
+  status           TEXT NOT NULL DEFAULT 'open'
+                   CHECK (status IN ('open','accepted_risk','remediated')),
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_findings_campaign ON findings(campaign_id);
+CREATE INDEX idx_findings_severity ON findings(severity);
+CREATE INDEX idx_findings_created  ON findings(created_at DESC);
+
+-- ── CVE Queue ─────────────────────────────────────────────────────
+CREATE TABLE cve_queue (
+  cve_id             TEXT PRIMARY KEY,
+  cvss_score         NUMERIC(4,1) NOT NULL,
+  description        TEXT NOT NULL,
+  affected_products  TEXT[] NOT NULL DEFAULT '{}',
+  poc_url            TEXT,
+  poc_source         TEXT CHECK (poc_source IN ('exploitdb','github','manual')),
+  poc_stars          INTEGER,
+  applicable_hosts   TEXT[] NOT NULL DEFAULT '{}',
+  status             TEXT NOT NULL DEFAULT 'new'
+                     CHECK (status IN ('new','assessing','queued','testing','tested','not_applicable')),
+  test_finding_id    UUID REFERENCES findings(id),
+  fetched_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ── Approval Requests ─────────────────────────────────────────────
+CREATE TABLE approval_requests (
+  id                  UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  campaign_id         UUID NOT NULL REFERENCES campaigns(id),
+  agent_name          TEXT NOT NULL,
+  action_description  TEXT NOT NULL,
+  command             TEXT NOT NULL,
+  risk_level          TEXT NOT NULL CHECK (risk_level IN ('low','medium','high','critical')),
+  context             JSONB NOT NULL DEFAULT '{}',
+  status              TEXT NOT NULL DEFAULT 'pending'
+                      CHECK (status IN ('pending','approved','denied','expired')),
+  requested_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  responded_at        TIMESTAMPTZ,
+  responded_by        TEXT
+);
+
+-- ── Network Topology ──────────────────────────────────────────────
+CREATE TABLE network_hosts (
+  id            UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  ip            INET NOT NULL UNIQUE,
+  hostname      TEXT,
+  os            TEXT,
+  open_ports    JSONB NOT NULL DEFAULT '[]',
+  last_seen     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  discovered_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- ── Incidents ─────────────────────────────────────────────────────
+CREATE TABLE incidents (
+  id               UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  title            TEXT NOT NULL,
+  description      TEXT NOT NULL,
+  severity         TEXT NOT NULL CHECK (severity IN ('info','low','medium','high','critical')),
+  status           TEXT NOT NULL DEFAULT 'open'
+                   CHECK (status IN ('open','investigating','resolved','false_positive')),
+  alert_ids        TEXT[] NOT NULL DEFAULT '{}',
+  mitre_techniques TEXT[] NOT NULL DEFAULT '{}',
+  affected_hosts   TEXT[] NOT NULL DEFAULT '{}',
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  resolved_at      TIMESTAMPTZ
+);
+
+-- ── SIEM Alerts (TimescaleDB hypertable) ─────────────────────────
+CREATE TABLE siem_alerts (
+  id               TEXT NOT NULL,
+  timestamp        TIMESTAMPTZ NOT NULL,
+  agent_id         TEXT NOT NULL,
+  agent_name       TEXT NOT NULL,
+  rule_id          INTEGER NOT NULL,
+  rule_description TEXT NOT NULL,
+  rule_mitre       JSONB,
+  severity         INTEGER NOT NULL,
+  src_ip           INET,
+  dst_ip           INET,
+  raw_log          TEXT,
+  ai_triage        TEXT,
+  incident_id      UUID REFERENCES incidents(id)
+);
+
+SELECT create_hypertable('siem_alerts', 'timestamp');
+CREATE INDEX idx_alerts_agent    ON siem_alerts(agent_id, timestamp DESC);
+CREATE INDEX idx_alerts_severity ON siem_alerts(severity, timestamp DESC);
+CREATE INDEX idx_alerts_src_ip   ON siem_alerts(src_ip, timestamp DESC);
+
+-- ── Immutable Audit Log ───────────────────────────────────────────
+CREATE TABLE audit_log (
+  id           UUID NOT NULL DEFAULT uuid_generate_v4(),
+  timestamp    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  agent_name   TEXT NOT NULL,
+  tool_name    TEXT NOT NULL,
+  input        JSONB NOT NULL,
+  output       JSONB NOT NULL,
+  campaign_id  UUID REFERENCES campaigns(id),
+  duration_ms  INTEGER NOT NULL
+);
+
+SELECT create_hypertable('audit_log', 'timestamp');
+
+CREATE OR REPLACE FUNCTION prevent_audit_modify() RETURNS TRIGGER AS $$
+BEGIN
+  RAISE EXCEPTION 'audit_log is immutable: % not allowed', TG_OP;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER audit_no_update BEFORE UPDATE ON audit_log
+  FOR EACH ROW EXECUTE FUNCTION prevent_audit_modify();
+CREATE TRIGGER audit_no_delete BEFORE DELETE ON audit_log
+  FOR EACH ROW EXECUTE FUNCTION prevent_audit_modify();

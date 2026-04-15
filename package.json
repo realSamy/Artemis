@@ -1,0 +1,28 @@
+{
+  "name": "artemis",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Autonomous Red-Team & Enterprise Monitoring Intelligence System",
+  "workspaces": [
+    "agents",
+    "admin-panel"
+  ],
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "start": "turbo run start",
+    "test": "turbo run test",
+    "lint": "turbo run lint",
+    "start:orchestrator": "npm run start --workspace=agents",
+    "dev:admin": "npm run dev --workspace=admin-panel",
+    "logs": "npm run logs --workspace=agents"
+  },
+  "devDependencies": {
+    "turbo": "^2",
+    "typescript": "^5.8"
+  },
+  "packageManager": "npm@11.11.0",
+  "engines": {
+    "node": ">=24.13.0"
+  }
+}

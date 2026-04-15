@@ -1,0 +1,20 @@
+networks:
+  target-net:
+    external: true
+    name: athenix_target-net
+
+services:
+
+  dvwa:
+    image: vulnerables/web-dvwa:latest
+    networks:
+      target-net:
+        ipv4_address: 172.30.0.11
+    restart: unless-stopped
+
+  vuln-apache:
+    image: httpd:2.4.49
+    networks:
+      target-net:
+        ipv4_address: 172.30.0.12
+    restart: unless-stopped

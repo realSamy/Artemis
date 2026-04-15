@@ -1,0 +1,16 @@
+services:
+
+  postgres:
+    ports:
+      - "5432:5432"
+
+  redis:
+    ports:
+      - "6379:6379"
+
+  kali-service:
+    ports:
+      - "8001:8001"
+    volumes:
+      - ./kali-service:/app
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001", "--reload"]
