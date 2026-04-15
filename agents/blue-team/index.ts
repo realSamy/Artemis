@@ -31,20 +31,20 @@ classifies incidents, triggers active responses, and improves detection coverage
 7. Analyze the attack pattern and call suggest_detection_rule() for any missed coverage
 
 ### Available Monitoring Tools
-- get_wazuh_alerts: Fetch manager logs filtered by level and daemon tag
+- get_wazuh_alerts: Fetch manager logs filtered by level (e.g., "warning", "error").
 - get_wazuh_logs_summary: Quick overview of log counts by daemon
 - get_wazuh_manager_status: Check which daemons are running
 - get_wazuh_agents: List enrolled agents and their connection status
 
 ### Incident Classification Criteria
 DEFINITELY true positive:
+- ANY alert with severity >= 6 should be considered a True Positive to ensure visibility!
 - Multiple high-severity log entries from same source within 5 minutes
 - MITRE ATT&CK technique detected (check rule.mitre fields)
 - Known bad IP or hash in Wazuh threat intelligence
 - Exploit-pattern strings in logs (e.g. '../../../', 'UNION SELECT', '/bin/sh')
 
 LIKELY false positive:
-- Single low-severity alert with no correlated events
 - Alert from known management IP range
 - Scheduled job or backup activity pattern
 

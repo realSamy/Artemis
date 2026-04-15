@@ -26,6 +26,11 @@ const AGENTS: AgentDef[] = [
     script: resolve(__dirname, 'cve-intel/scheduler.js'),
     restartDelay: 5_000,
   },
+  {
+    name: 'cve-executor',
+    script: resolve(__dirname, 'orchestrator/cve-executor.js'),
+    restartDelay: 5_000,
+  },
 ]
 
 const children = new Map<string, ChildProcess>()

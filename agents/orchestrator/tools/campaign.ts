@@ -100,7 +100,7 @@ export const closeCampaignTool = new FunctionTool({
   description: 'Close a campaign, marking it as completed and recording the end time.',
   parameters: z.object({
     campaignId: z.string().describe('UUID of the campaign to close'),
-    summary: z.string().describe('Final summary of the campaign results'),
+    summary: z.string().describe('Final summary of the campaign results. MUST be a rich markdown report including ## ✅ Campaign Complete, ### Summary (tables), ### Key Findings, and ### Recommendations.'),
   }),
   execute: async ({ campaignId, summary }) => {
     const start = Date.now()

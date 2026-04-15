@@ -6,6 +6,7 @@ import { niktoScanTool } from './tools/nikto.js'
 import { sqlmapScanTool } from './tools/sqlmap.js'
 import { gobusterScanTool } from './tools/gobuster.js'
 import { reportFindingTool } from './tools/findings.js'
+import { requestApprovalTool } from '../orchestrator/tools/approval.js'
 
 import { getModel } from '../shared/model.js'
 
@@ -34,10 +35,11 @@ For each discovered service:
 ### Phase 3 — Exploitation
 For each confirmed vulnerability:
 8. Determine the appropriate Metasploit module or tool
-9. Set risk level: use CVSS score as guide (7-8.9 = high, 9+ = critical)
-10. Run run_exploit() — this will be gated by orchestrator for high/critical
-11. Verify access level achieved; do NOT establish persistence
-12. Capture proof: command output, uid/whoami result, hostname
+9. Set risk level: use CVSS score as guide
+10. REQUIRED GATE: YOU MUST ALWAYS CALL request_approval() BEFORE executing ANY exploit, \`run_exploit\`, \`run_msf_command\`, or \`sqlmap_scan\`, REGARDLESS of the risk level (even low/medium). If you do not request approval, you will fail the assessment. Wait for the approval. If denied, do NOT execute.
+11. Run run_exploit()
+12. Verify access level achieved; do NOT establish persistence
+13. Capture proof: command output, uid/whoami result, hostname
 
 ### Phase 4 — Reporting
 13. Call report_finding() for EVERY vulnerability found, including unconfirmed ones
@@ -60,5 +62,6 @@ For each confirmed vulnerability:
     sqlmapScanTool,
     gobusterScanTool,
     reportFindingTool,
+    requestApprovalTool,
   ],
 })

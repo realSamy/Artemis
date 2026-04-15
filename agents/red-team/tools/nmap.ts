@@ -4,6 +4,7 @@ import { kesExec } from '../../shared/kes-client.js'
 import { NmapParser } from '../parsers/nmap-parser.js'
 import type { NetworkHost } from '../../shared/types.js'
 import { createLogger } from '../../shared/logger.js'
+import { db } from '../../shared/db-client.js'
 
 const logger = createLogger('red_team_agent')
 
@@ -40,6 +41,22 @@ export const nmapScanTool = new FunctionTool({
     }
 
     const hosts = NmapParser.parseXml(result.stdout)
+
+    for (const host of hosts) {
+      try {
+        await db.query(`
+          INSERT INTO network_hosts (ip, hostname, os, open_ports)
+          VALUES ($1, $2, $3, $4::jsonb)
+          ON CONFLICT (ip) DO UPDATE SET
+            hostname = EXCLUDED.hostname,
+            os = EXCLUDED.os,
+            open_ports = EXCLUDED.open_ports
+        `, [host.ip, host.hostname ?? null, host.os ?? null, JSON.stringify(host.openPorts)])
+      } catch (err) {
+        logger.error('Failed to save host to db', { ip: host.ip, error: String(err) })
+      }
+    }
+
     const textOverview = `Nmap scan completed successfully. Found ${hosts.length} live host(s).`
     const successOut = { hostSummaries: hosts, textOverview, rawOutput: result.stdout }
     await logger.audit('nmap_scan', { target, profile, extraFlags }, successOut, Date.now() - start, campaignId)

@@ -183,20 +183,21 @@ npm run start:cve-intel          # CVE Intelligence scheduler
 
 > **Tip**: Each agent can be run from either the project root or the `agents/` directory — the `.env` file is resolved automatically relative to the agent source location.
 
-### 7. (Optional) Start Target Lab
+### 7. Start Target Lab
 
-For testing pentesting capabilities, start vulnerable targets on an isolated Docker network:
+For testing pentesting capabilities, start the vulnerable targets on an isolated Docker network. Since this repository provides a dedicated test environment, you should spin it up before dispatching the Red Team Agent.
 
 ```bash
 cd infra/target-lab
+docker compose build --no-cache
 docker compose up -d
 ```
 
-This starts:
-- **DVWA** at `172.30.0.11` — Damn Vulnerable Web Application
-- **Vulnerable Apache** at `172.30.0.12` — Apache 2.4.49 (CVE-2021-41773)
+**Target IPs (accessible from the `target-net` network within the Kali container):**
+- **DVWA** (Damn Vulnerable Web Application): `172.30.0.11`
+- **Vulnerable Apache** (Apache 2.4.49 - CVE-2021-41773): `172.30.0.12`
 
-These are on the `target-net` network, accessible from the Kali service container.
+> *Note: These are explicitly isolated from the host machine to prevent accidental exposure and can only be attacked by the Kali service inside the stack.*
 
 ---
 

@@ -1,8 +1,4 @@
-# ARTEMIS — Filebeat config (indexer disabled)
-# Wazuh Indexer/OpenSearch is not deployed; ARTEMIS reads alerts
-# directly via the Wazuh REST API. This config disables Filebeat
-# output to suppress connection errors.
-
+# ARTEMIS — Filebeat config
 filebeat.modules:
   - module: wazuh
     alerts:
@@ -16,9 +12,10 @@ setup.template.json.name: 'wazuh'
 setup.template.overwrite: true
 setup.ilm.enabled: false
 
-output.file:
-  path: "/tmp/filebeat"
-  filename: "filebeat.out"
+output.redis:
+  hosts: ["redis:6379"]
+  key: "wazuh_alerts"
+  datatype: "list"
 
 logging.level: error
 logging.metrics.enabled: false

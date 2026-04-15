@@ -17,9 +17,9 @@
     "adk:web": "npx adk web"
   },
   "dependencies": {
-    "@yagolopez/adk-utils": "^0.2.6",
     "@google/adk": "^0.5.0",
     "@google/adk-devtools": "^0.5.0",
+    "@yagolopez/adk-utils": "^0.2.6",
     "@google/genai": "^1",
     "dotenv": "^16",
     "ioredis": "^5",

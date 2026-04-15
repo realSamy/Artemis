@@ -7,12 +7,14 @@ if (process.env.WAZUH_VERIFY_SSL === 'false') {
 }
 
 const logger = createLogger('blue_team_agent')
+import { db } from '../../shared/db-client.js'
+import { v4 as uuid } from 'uuid'
 
 const WAZUH_URL = process.env.WAZUH_API_URL ?? 'https://localhost:55000'
 const WAZUH_USER = process.env.WAZUH_API_USER ?? 'wazuh-wui'
 const WAZUH_PASS = process.env.WAZUH_API_PASSWORD ?? ''
 
-logger.info(`Wazuh config: url=${WAZUH_URL} user=${WAZUH_USER} ssl_verify=${process.env.WAZUH_VERIFY_SSL} tls_reject=${process.env.NODE_TLS_REJECT_UNAUTHORIZED}`)
+logger.info(`Wazuh config: url=${WAZUH_URL} user=${WAZUH_USER}`)
 
 let authToken: string | null = null
 let tokenExpiry = 0
@@ -22,7 +24,6 @@ async function getToken(): Promise<string> {
 
   try {
     const url = `${WAZUH_URL}/security/user/authenticate`
-    logger.info(`Authenticating to Wazuh: ${url}`)
     const res = await fetch(url, {
       method: 'POST',
       headers: {
@@ -30,31 +31,25 @@ async function getToken(): Promise<string> {
       },
     })
     if (!res.ok) {
-      const text = await res.text().catch(() => '')
-      throw new Error(`Wazuh auth failed (${res.status}): ${text.slice(0, 300)}`)
+      throw new Error(`Wazuh auth failed (${res.status})`)
     }
-    const data = await res.json() as { data?: { token?: string } }
+    const data = await res.json() as any
     authToken = data.data?.token ?? null
-    if (!authToken) throw new Error(`No token in Wazuh auth response: ${JSON.stringify(data).slice(0, 300)}`)
     tokenExpiry = Date.now() + 14 * 60 * 1000
-    logger.info('Wazuh auth successful')
-    return authToken
+    return authToken!
   } catch (err) {
-    logger.error('Wazuh auth error', { error: String(err), stack: (err as Error).stack })
     throw err
   }
 }
 
-async function wazuhFetch(path: string): Promise<unknown> {
+async function wazuhFetch(path: string): Promise<any> {
   const token = await getToken()
   const url = `${WAZUH_URL}${path}`
-  logger.info(`Wazuh API call: ${url}`)
   const res = await fetch(url, {
     headers: { Authorization: `Bearer ${token}` },
   })
   if (!res.ok) {
-    const text = await res.text().catch(() => '')
-    return { error: `Wazuh API ${res.status}: ${text.slice(0, 300)}` }
+    return { error: `Wazuh API ${res.status}` }
   }
   return res.json()
 }
@@ -62,53 +57,69 @@ async function wazuhFetch(path: string): Promise<unknown> {
 export const getAlertsTool = new FunctionTool({
   name: 'get_wazuh_alerts',
   description:
-    'Fetch recent Wazuh manager logs (alerts, warnings, errors). ' +
-    'Use level filters to focus on high-severity events.',
+    'Fetch manager logs filtered by level and daemon tag. ' +
+    'Used to identify issues with Wazuh agents and daemons.',
   parameters: z.object({
     level: z
-      .enum(['info', 'warning', 'error', 'critical'])
+      .enum(['debug', 'info', 'warning', 'error', 'critical'])
       .optional()
-      .describe('Minimum log level filter (default "warning")'),
-    tag: z.string().optional().describe('Filter by daemon tag, e.g. "wazuh-analysisd"'),
+      .describe('Minimum log level severity (default warning)'),
+    tag: z
+      .string()
+      .optional()
+      .describe('Daemon tag (e.g. ossec-authd, wazuh-modulesd)'),
     limit: z.number().optional().describe('Max entries to return (default 100)'),
     sort: z.string().optional().describe('Sort field, prefix with - for desc (default "-timestamp")'),
   }),
   execute: async ({ level, tag, limit, sort }) => {
     try {
-      const start = Date.now()
-      const q = new URLSearchParams({
-        limit: String(limit ?? 100),
-        sort: sort ?? '-timestamp',
-      })
-      if (level) q.set('level', level)
-      if (tag) q.set('tag', tag)
+      const levelsToFetch = ['warning', 'error', 'critical']
+      let allLogs: any[] = []
+      
+      for (const lvl of levelsToFetch) {
+        const q = new URLSearchParams()
+        q.set('level', lvl)
+        q.set('limit', String(limit ?? 100))
+        q.set('sort', sort ?? '-timestamp')
+        if (tag) q.set('tag', tag)
 
-      const data = await wazuhFetch(`/manager/logs?${q}`) as {
-        error?: number
-        message?: string
-        data?: { affected_items?: unknown[]; total_affected_items?: number }
-      }
-
-      // Wazuh returns error:0 with "Could not read logs" when no logs match the filter — normalize this
-      if (data.error === 0 && data.data) {
-        const count = data.data.total_affected_items ?? 0
-        await logger.audit(
-          'get_wazuh_alerts',
-          { level, tag, limit },
-          { count },
-          Date.now() - start,
-        )
-        return {
-          status: 'ok',
-          message: count === 0
-            ? `No ${level ?? 'any'}-level logs found — the environment is quiet.`
-            : `Found ${count} log entries.`,
-          logs: data.data.affected_items ?? [],
-          total: count,
+        const apiResult = await wazuhFetch(`/manager/logs?${q.toString()}`)
+        if (apiResult?.data && Array.isArray(apiResult.data.affected_items)) {
+          allLogs = allLogs.concat(apiResult.data.affected_items)
         }
       }
 
-      return data
+      allLogs.sort((a, b) => {
+        const t1 = new Date(a.timestamp || 0).getTime()
+        const t2 = new Date(b.timestamp || 0).getTime()
+        return sort === '-timestamp' ? t2 - t1 : t1 - t2
+      })
+      allLogs = allLogs.slice(0, limit ?? 100)
+
+      for (const log of allLogs) {
+         const id = uuid()
+         const timestamp = log.timestamp || new Date().toISOString()
+         const ruleDesc = log.description || 'Manager log'
+
+         let sev = 3
+         if (log.level === 'warning') sev = 6
+         if (log.level === 'error') sev = 8
+         if (log.level === 'critical') sev = 12
+
+         const dup = await db.query('SELECT 1 FROM siem_alerts WHERE rule_description = $1 AND timestamp = $2', [ruleDesc, timestamp])
+         if (dup.rowCount === 0) {
+            await db.query(
+              `INSERT INTO siem_alerts
+               (id, timestamp, agent_id, agent_name, rule_id, rule_description, severity, raw_log)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+              [
+                id, timestamp, '000', 'wazuh-manager', 0, ruleDesc,
+                sev, JSON.stringify(log)
+              ]
+            )
+         }
+      }
+      return { data: { items: allLogs } }
     } catch (err) {
       logger.error('get_wazuh_alerts failed', { error: String(err) })
       return { error: `get_wazuh_alerts failed: ${(err as Error).message}` }
