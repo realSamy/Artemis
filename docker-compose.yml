@@ -103,3 +103,33 @@ services:
       redis:
         condition: service_healthy
     restart: unless-stopped
+
+  # Consumes queue:campaign_requests and runs orchestrator + long-lived agents.
+  # Without this service, campaigns stay "queued" in Postgres while jobs sit in Redis.
+  agents:
+    build:
+      context: .
+      dockerfile: agents/Dockerfile
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-artemis}:${POSTGRES_PASSWORD:-artemis_db_secret}@postgres:5432/${POSTGRES_DB:-artemis}
+      REDIS_URL: redis://redis:6379
+      KES_URL: http://kali-service:8001
+      WAZUH_API_URL: https://wazuh-manager:55000
+      # Prefer Gemini inside Docker unless you set ARTEMIS_LLM_PROVIDER=ollama in .env (host .env is used for compose variable substitution).
+      ARTEMIS_LLM_PROVIDER: ${ARTEMIS_LLM_PROVIDER:-gemini}
+      # When using Ollama on the Docker host from this container:
+      OLLAMA_API_BASE: ${OLLAMA_AGENTS_OLLAMA_URL:-http://host.docker.internal:11434}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kali-service:
+        condition: service_started
+    networks:
+      - artemis-net
+    restart: unless-stopped

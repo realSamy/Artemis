@@ -10,11 +10,11 @@ import { triggerActiveResponseTool } from './tools/respond.js'
 import { createIncidentTicketTool } from './tools/tickets.js'
 import { suggestDetectionRuleTool } from './tools/rules.js'
 
-const MODEL = process.env.GEMINI_MODEL ?? 'gemini-2.5-pro'
+import { getModel } from '../shared/model.js'
 
 export const blueTeamAgent = new LlmAgent({
   name: 'blue_team_agent',
-  model: MODEL,
+  model: getModel(),
   description: `Autonomous SOC analyst. Ingests Wazuh SIEM telemetry, correlates alerts,
 classifies incidents, triggers active responses, and improves detection coverage.`,
   instruction: `You are an expert SOC analyst operating within the ARTEMIS platform.

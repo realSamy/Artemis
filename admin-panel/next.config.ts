@@ -1,4 +1,8 @@
 import type { NextConfig } from 'next'
+import { loadMonorepoEnv } from './lib/monorepo-env'
+
+// Pull repo-root `.env` into `process.env` before Next reads config (AUTH_SECRET, MONGODB_URI, …).
+loadMonorepoEnv()
 
 const nextConfig: NextConfig = {
   output: 'standalone',

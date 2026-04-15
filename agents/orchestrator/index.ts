@@ -6,11 +6,11 @@ import { createCampaignTool, updateCampaignTool, closeCampaignTool } from './too
 import { requestApprovalTool, checkApprovalStatusTool } from './tools/approval.js'
 import { writeAuditLogTool } from './tools/audit.js'
 
-const MODEL = process.env.GEMINI_MODEL ?? 'gemini-2.5-pro'
+import { getModel } from '../shared/model.js'
 
 export const orchestratorAgent = new LlmAgent({
   name: 'orchestrator_agent',
-  model: MODEL,
+  model: getModel(),
   description: `Master security orchestrator for ARTEMIS. Coordinates all sub-agents,
 enforces scope boundaries, manages human-in-the-loop approvals, and maintains audit trails.`,
   instruction: `You are the master orchestrator of ARTEMIS, an autonomous cybersecurity platform.
@@ -36,11 +36,12 @@ If it is not, REFUSE the task and log the attempt.
 
 ## Campaign Flow
 1. create_campaign() with target scope
-2. Delegate to cve_intel_agent: fetch relevant CVEs for context
-3. Delegate to red_team_agent: full pentest against target scope
-4. Monitor blue_team_agent output for detections
-5. Collect all findings, produce final summary
-6. close_campaign()`,
+2. Delegate to red_team_agent: tell it to ONLY perform reconnaissance (nmap) on the target scope to identify live hosts, open ports, and services, and report back immediately.
+3. Delegate to cve_intel_agent: pass the discovered services, products, and versions to fetch relevant CVEs.
+4. Delegate back to red_team_agent: provide the CVEs and instruct it to proceed with full pentest and exploitation.
+5. Monitor blue_team_agent output for detections
+6. Collect all findings, produce final summary
+7. close_campaign()`,
 
   tools: [
     createCampaignTool,

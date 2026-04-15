@@ -2,14 +2,21 @@ networks:
   target-net:
     external: true
     name: athenix_target-net
+  artemis-net:
+    external: true
+    name: athenix_artemis-net
 
 services:
 
   dvwa:
-    image: vulnerables/web-dvwa:latest
+    build:
+      context: ./dvwa
+      dockerfile: Dockerfile
     networks:
       target-net:
         ipv4_address: 172.30.0.11
+      # Connect to artemis-net so the Wazuh agent can reach the manager
+      artemis-net: {}
     restart: unless-stopped
 
   vuln-apache:

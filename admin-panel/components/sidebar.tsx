@@ -3,52 +3,128 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
+import {
+  BarChart2,
+  Swords,
+  AlertTriangle,
+  ShieldAlert,
+  CheckSquare,
+  Network,
+  ClipboardList,
+  Monitor,
+  Plus,
+  Sparkles,
+} from 'lucide-react'
+import { ScrollArea } from '@/components/ui/scroll-area'
+import { Separator } from '@/components/ui/separator'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import type { NavBadges } from '@/lib/nav-badges'
 
-const NAV_ITEMS = [
-  { href: '/dashboard', label: 'Dashboard', icon: '◉' },
-  { href: '/campaigns', label: 'Campaigns', icon: '⚔' },
-  { href: '/alerts', label: 'Alerts', icon: '⚠' },
-  { href: '/cve', label: 'CVE Intel', icon: '🛡' },
-  { href: '/approvals', label: 'Approvals', icon: '✓' },
-  { href: '/topology', label: 'Topology', icon: '◎' },
-  { href: '/audit', label: 'Audit Log', icon: '📋' },
+const NAV_ITEMS: {
+  href: string
+  label: string
+  icon: typeof BarChart2
+  badgeKey?: keyof NavBadges
+}[] = [
+  { href: '/dashboard', label: 'Dashboard', icon: BarChart2, badgeKey: 'openIncidents' },
+  { href: '/campaigns', label: 'Campaigns', icon: Swords },
+  { href: '/alerts', label: 'Alerts', icon: AlertTriangle },
+  { href: '/siem', label: 'Wazuh SIEM', icon: Monitor },
+  { href: '/cve', label: 'CVE Intel', icon: ShieldAlert },
+  { href: '/approvals', label: 'Approvals', icon: CheckSquare, badgeKey: 'pendingApprovals' },
+  { href: '/topology', label: 'Topology', icon: Network },
+  { href: '/audit', label: 'Audit log', icon: ClipboardList },
 ]
 
-export function Sidebar() {
+export function Sidebar({
+  badges,
+  shellRadiusClass = 'rounded-[1.5rem] sm:rounded-[1.75rem] lg:rounded-[2rem]',
+}: {
+  badges: NavBadges
+  /** Must match app shell outer radius (left corners only) */
+  shellRadiusClass?: string
+}) {
   const pathname = usePathname()
 
   return (
-    <aside className="flex h-screen w-64 flex-col border-r border-border bg-card">
-      <div className="flex h-16 items-center gap-2 border-b border-border px-6">
-        <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center text-sm font-bold text-primary-foreground">
-          A
-        </div>
-        <div>
-          <h1 className="text-sm font-bold tracking-wide">ARTEMIS</h1>
-          <p className="text-[10px] text-muted-foreground">Security Operations</p>
-        </div>
+    <aside
+      className={cn(
+        'flex h-full min-h-0 w-[268px] shrink-0 flex-col overflow-hidden rounded-r-none bg-[#0a0a0b] text-zinc-300',
+        // Mirror only the left side of the parent shell radius
+        shellRadiusClass.replace(/rounded-/g, 'rounded-l-')
+      )}
+    >
+      <div className="px-6 pb-2 pt-7">
+        <Link href="/dashboard" className="inline-flex items-baseline gap-0.5">
+          <span className="text-xl font-bold tracking-tight text-white">artemis</span>
+          <span className="text-[10px] font-medium uppercase tracking-[0.2em] text-zinc-500">soc</span>
+        </Link>
       </div>
 
-      <nav className="flex-1 space-y-1 p-3">
-        {NAV_ITEMS.map(item => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors',
-              pathname.startsWith(item.href)
-                ? 'bg-primary/10 text-primary font-medium'
-                : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-            )}
-          >
-            <span className="text-base">{item.icon}</span>
-            {item.label}
-          </Link>
-        ))}
-      </nav>
+      <Separator className="mx-5 bg-white/[0.08]" />
 
-      <div className="border-t border-border p-4">
-        <p className="text-xs text-muted-foreground">ARTEMIS v1.0.0</p>
+      <ScrollArea className="mt-2 flex min-h-0 flex-1 px-3 pb-4 pt-2">
+        <nav className="space-y-1 pr-2" aria-label="Primary">
+          {NAV_ITEMS.map(item => {
+            const active = pathname === item.href || pathname.startsWith(`${item.href}/`)
+            const count = item.badgeKey ? badges[item.badgeKey] : 0
+            const showBadge = count > 0
+
+            return (
+              <Tooltip key={item.href}>
+                <TooltipTrigger asChild>
+                  <Link
+                    href={item.href}
+                    className={cn(
+                      'group flex items-center gap-3 rounded-full px-3.5 py-2.5 text-[13px] font-medium transition-colors duration-200',
+                      active
+                        ? 'bg-white text-zinc-950 shadow-sm'
+                        : 'text-zinc-400 hover:bg-white/[0.06] hover:text-white'
+                    )}
+                  >
+                    <item.icon
+                      className={cn('h-[18px] w-[18px] shrink-0', active ? 'text-zinc-900' : 'opacity-80')}
+                      aria-hidden
+                    />
+                    <span className="flex-1 truncate">{item.label}</span>
+                    {showBadge && (
+                      <span
+                        className={cn(
+                          'flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[10px] font-bold tabular-nums',
+                          active ? 'bg-[#bef264] text-zinc-900' : 'bg-[#bef264] text-zinc-900'
+                        )}
+                      >
+                        {count > 9 ? '9+' : count}
+                      </span>
+                    )}
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent side="right" className="hidden border-zinc-700 bg-zinc-900 lg:block">
+                  {item.label}
+                </TooltipContent>
+              </Tooltip>
+            )
+          })}
+        </nav>
+      </ScrollArea>
+
+      <div className="mt-auto p-4">
+        <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#d9f99d] via-[#bef264] to-[#84cc16] p-5 shadow-lg shadow-lime-900/20">
+          <div className="mb-1 flex items-center gap-2 text-zinc-900">
+            <Sparkles className="h-4 w-4" aria-hidden />
+            <span className="text-xs font-bold uppercase tracking-wide">Quick action</span>
+          </div>
+          <p className="mb-4 text-sm font-semibold leading-snug text-zinc-900">
+            Launch a new assessment campaign against your scope.
+          </p>
+          <Link
+            href="/campaigns/new"
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-zinc-900 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-zinc-800"
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+            New campaign
+          </Link>
+        </div>
       </div>
     </aside>
   )

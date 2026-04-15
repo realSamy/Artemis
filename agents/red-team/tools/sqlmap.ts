@@ -15,8 +15,9 @@ export const sqlmapScanTool = new FunctionTool({
     risk: z.number().optional().describe('Risk level 1-3 (default 1)'),
     technique: z.string().optional().describe("SQLi techniques to test e.g. 'BEUSTQ'"),
     extraFlags: z.string().optional().describe('Additional sqlmap flags'),
+    campaignId: z.string().optional().describe('Current campaign ID'),
   }),
-  execute: async ({ url, level, risk, technique, extraFlags }) => {
+  execute: async ({ url, level, risk, technique, extraFlags, campaignId }) => {
     const start = Date.now()
     let command = `sqlmap -u "${url}" --batch --random-agent`
 
@@ -30,7 +31,7 @@ export const sqlmapScanTool = new FunctionTool({
 
     const injectable = result.stdout.includes('is vulnerable') || result.stdout.includes('injectable')
 
-    await logger.audit('sqlmap_scan', { url, level, risk }, { injectable }, Date.now() - start)
+    await logger.audit('sqlmap_scan', { url, level, risk }, { injectable }, Date.now() - start, campaignId)
 
     return {
       injectable,

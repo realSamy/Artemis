@@ -1,4 +1,5 @@
 import { db } from './db-client.js'
+import { publish } from './redis-client.js'
 import { v4 as uuid } from 'uuid'
 
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error'
@@ -42,12 +43,24 @@ export function createLogger(agentName: string) {
       campaignId?: string
     ): Promise<string> {
       const id = uuid()
+      const timestamp = new Date().toISOString()
       try {
         await db.query(
           `INSERT INTO audit_log (id, timestamp, agent_name, tool_name, input, output, campaign_id, duration_ms)
            VALUES ($1, NOW(), $2, $3, $4, $5, $6, $7)`,
           [id, agentName, toolName, JSON.stringify(input), JSON.stringify(output), campaignId ?? null, durationMs]
         )
+        // Fire-and-forget publish to Redis for frontend live updates
+        publish('audit_stream', {
+          id,
+          timestamp,
+          agent_name: agentName,
+          tool_name: toolName,
+          input,
+          output,
+          campaign_id: campaignId ?? null,
+          duration_ms: durationMs,
+        }).catch(() => {})
       } catch (err) {
         console.error(`Failed to write audit log: ${err}`)
       }

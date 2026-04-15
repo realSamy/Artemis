@@ -14,8 +14,9 @@ export const nucleiScanTool = new FunctionTool({
     templates: z.string().optional().describe("Template directory or specific template e.g. 'cves/' or 'cves/2021/CVE-2021-41773.yaml'"),
     severity: z.string().optional().describe("Filter by severity e.g. 'critical,high'"),
     extraFlags: z.string().optional().describe('Additional nuclei flags'),
+    campaignId: z.string().optional().describe('Current campaign ID'),
   }),
-  execute: async ({ target, templates, severity, extraFlags }) => {
+  execute: async ({ target, templates, severity, extraFlags, campaignId }) => {
     const start = Date.now()
     let command = `nuclei -u ${target} -jsonl -silent`
 
@@ -26,7 +27,7 @@ export const nucleiScanTool = new FunctionTool({
     const result = await kesExec(command, 300)
     const findings = NucleiParser.parseJsonl(result.stdout)
 
-    await logger.audit('nuclei_scan', { target, templates, severity }, { findingsCount: findings.length }, Date.now() - start)
+    await logger.audit('nuclei_scan', { target, templates, severity }, { findings: findings.length }, Date.now() - start, campaignId)
 
     return {
       findings,

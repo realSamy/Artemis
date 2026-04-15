@@ -1,6 +1,7 @@
 import { FunctionTool } from '@google/adk'
 import { z } from 'zod/v4'
 import { db } from '../../shared/db-client.js'
+import { publish } from '../../shared/redis-client.js'
 import { v4 as uuid } from 'uuid'
 
 export const writeAuditLogTool = new FunctionTool({
@@ -16,12 +17,24 @@ export const writeAuditLogTool = new FunctionTool({
   }),
   execute: async ({ agentName, toolName, input, output, campaignId, durationMs }) => {
     const id = uuid()
+    const timestamp = new Date().toISOString()
 
     await db.query(
       `INSERT INTO audit_log (id, timestamp, agent_name, tool_name, input, output, campaign_id, duration_ms)
        VALUES ($1, NOW(), $2, $3, $4, $5, $6, $7)`,
       [id, agentName, toolName, JSON.stringify(input), JSON.stringify(output), campaignId ?? null, durationMs]
     )
+
+    publish('audit_stream', {
+      id,
+      timestamp,
+      agent_name: agentName,
+      tool_name: toolName,
+      input,
+      output,
+      campaign_id: campaignId ?? null,
+      duration_ms: durationMs,
+    }).catch(() => {})
 
     return { auditId: id, recorded: true }
   },

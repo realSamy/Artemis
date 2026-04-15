@@ -1,22 +1,27 @@
 import type { Metadata } from 'next'
-import { Sidebar } from '@/components/sidebar'
+import { GeistSans } from 'geist/font/sans'
+import { GeistMono } from 'geist/font/mono'
+import { Providers } from '@/components/providers'
 import './globals.css'
 
 export const metadata: Metadata = {
   title: 'ARTEMIS — Security Operations',
-  description: 'Autonomous Red-Team & Enterprise Monitoring Intelligence System',
+  description: 'Security operations console for campaigns, findings, and intelligence.',
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="dark">
-      <body className="flex h-screen overflow-hidden bg-background text-foreground antialiased">
-        <Sidebar />
-        <main className="flex-1 overflow-y-auto">
-          <div className="mx-auto max-w-7xl p-6">
-            {children}
+    <html
+      lang="en"
+      className={`${GeistSans.variable} ${GeistMono.variable} h-dvh overflow-hidden`}
+      suppressHydrationWarning
+    >
+      <body className={`${GeistSans.className} h-full min-h-0 overflow-hidden antialiased`}>
+        <Providers>
+          <div className="app-canvas relative z-10 box-border flex h-full min-h-0 flex-col p-3 sm:p-4">
+            <div className="mx-auto flex h-full min-h-0 w-full max-w-[1920px] flex-col">{children}</div>
           </div>
-        </main>
+        </Providers>
       </body>
     </html>
   )

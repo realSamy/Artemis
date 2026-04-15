@@ -6,7 +6,7 @@
   "main": "dist/orchestrator/runner.js",
   "scripts": {
     "build": "tsc",
-    "start": "node dist/orchestrator/runner.js",
+    "start": "node dist/main.js",
     "start:all-agents": "node dist/main.js",
     "start:orchestrator": "node dist/orchestrator/runner.js",
     "start:campaign-handler": "node dist/orchestrator/campaign-handler.js",
@@ -17,6 +17,7 @@
     "adk:web": "npx adk web"
   },
   "dependencies": {
+    "@yagolopez/adk-utils": "^0.2.6",
     "@google/adk": "^0.5.0",
     "@google/adk-devtools": "^0.5.0",
     "@google/genai": "^1",

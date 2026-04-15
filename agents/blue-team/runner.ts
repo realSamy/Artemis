@@ -18,18 +18,32 @@ const [{ InMemoryRunner }, { createUserContent }, { blueTeamAgent }, { createLog
   ])
 
 const logger = createLogger('blue_team_runner')
-const POLL_INTERVAL_MS = 60_000
+const BASE_POLL_MS = parseInt(process.env.BLUE_TEAM_POLL_SECONDS ?? '300', 10) * 1000
+const MAX_BACKOFF_MS = 15 * 60 * 1000 // 15 minutes max
 
-async function runMonitoringCycle(runner: InstanceType<typeof InMemoryRunner>, sessionId: string, userId: string) {
+async function runMonitoringCycle(
+  runner: InstanceType<typeof InMemoryRunner>,
+  sessionId: string,
+  userId: string
+): Promise<boolean> {
   const message = createUserContent(
     'Run a monitoring cycle: fetch recent Wazuh alerts (severity >= 6, last 5 minutes), correlate them, classify incidents, and suggest detection improvements.'
   )
+
+  let hitRateLimit = false
 
   for await (const event of runner.runAsync({
     userId,
     sessionId,
     newMessage: message,
   })) {
+    // Detect 429 rate limit errors
+    if (event.errorCode === '429' || event.errorMessage?.includes('exhausted')) {
+      hitRateLimit = true
+      logger.warn('Gemini API rate limit hit, will back off')
+      continue
+    }
+
     if (event.content?.parts?.length) {
       for (const part of event.content.parts) {
         if ('text' in part && part.text) {
@@ -38,10 +52,12 @@ async function runMonitoringCycle(runner: InstanceType<typeof InMemoryRunner>, s
       }
     }
   }
+
+  return hitRateLimit
 }
 
 async function main() {
-  logger.info('Starting Blue Team Agent — continuous monitoring mode')
+  logger.info(`Starting Blue Team Agent — monitoring every ${BASE_POLL_MS / 1000}s`)
 
   const runner = new InMemoryRunner({
     agent: blueTeamAgent,
@@ -53,15 +69,24 @@ async function main() {
     userId: 'system',
   })
 
-  logger.info(`Session created: ${session.id}. Polling every ${POLL_INTERVAL_MS / 1000}s`)
+  logger.info(`Session created: ${session.id}`)
+
+  let currentDelay = BASE_POLL_MS
 
   while (true) {
     try {
-      await runMonitoringCycle(runner, session.id, session.userId)
+      const rateLimited = await runMonitoringCycle(runner, session.id, session.userId)
+      if (rateLimited) {
+        currentDelay = Math.min(currentDelay * 2, MAX_BACKOFF_MS)
+        logger.warn(`Rate limited — backing off to ${currentDelay / 1000}s`)
+      } else {
+        currentDelay = BASE_POLL_MS
+      }
     } catch (err) {
       logger.error('Monitoring cycle failed', { error: String(err) })
+      currentDelay = Math.min(currentDelay * 2, MAX_BACKOFF_MS)
     }
-    await new Promise(r => setTimeout(r, POLL_INTERVAL_MS))
+    await new Promise(r => setTimeout(r, currentDelay))
   }
 }
 

@@ -1,9 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { v4 as uuid } from 'uuid'
-import Redis from 'ioredis'
-
-const redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379')
+import { ensureRedisConnected } from '@/lib/redis-client'
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl
@@ -40,15 +38,33 @@ export async function POST(req: NextRequest) {
     [id, name, targetScope, maxRiskLevel ?? 'high', 'admin@artemis.local']
   )
 
-  await redis.rpush(
-    'queue:campaign_requests',
-    JSON.stringify({
-      name,
-      targetScope,
-      maxRiskLevel: maxRiskLevel ?? 'high',
-      enableCveTesting: enableCveTesting ?? true,
-    })
-  )
+  const payload = {
+    campaignId: id,
+    name,
+    targetScope,
+    maxRiskLevel: maxRiskLevel ?? 'high',
+    enableCveTesting: enableCveTesting ?? true,
+  }
+
+  try {
+    const redis = await ensureRedisConnected()
+    await redis.rpush('queue:campaign_requests', JSON.stringify(payload))
+  } catch (err) {
+    console.error('[campaigns] Redis rpush failed:', err)
+    try {
+      await db.query('DELETE FROM campaigns WHERE id = $1', [id])
+    } catch (delErr) {
+      console.error('[campaigns] Rollback delete failed:', delErr)
+    }
+    return NextResponse.json(
+      {
+        error:
+          'Could not queue campaign for processing. Start Redis and set REDIS_URL (e.g. redis://localhost:6379), or use the same Redis as the campaign-handler.',
+        detail: err instanceof Error ? err.message : String(err),
+      },
+      { status: 503 }
+    )
+  }
 
   return NextResponse.json({ id, status: 'queued', enableCveTesting: enableCveTesting ?? true }, { status: 201 })
 }

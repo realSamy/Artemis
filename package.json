@@ -14,6 +14,7 @@
     "test": "turbo run test",
     "lint": "turbo run lint",
     "start:orchestrator": "npm run start --workspace=agents",
+    "start:agents": "npm run start:all-agents --workspace=@artemis/agents",
     "dev:admin": "npm run dev --workspace=admin-panel",
     "logs": "npm run logs --workspace=agents"
   },
@@ -24,5 +25,8 @@
   "packageManager": "npm@11.11.0",
   "engines": {
     "node": ">=24.13.0"
+  },
+  "dependencies": {
+    "@yagolopez/adk-utils": "^0.2.6"
   }
 }

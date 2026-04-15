@@ -7,11 +7,11 @@ import { sqlmapScanTool } from './tools/sqlmap.js'
 import { gobusterScanTool } from './tools/gobuster.js'
 import { reportFindingTool } from './tools/findings.js'
 
-const MODEL = process.env.GEMINI_MODEL ?? 'gemini-2.5-pro'
+import { getModel } from '../shared/model.js'
 
 export const redTeamAgent = new LlmAgent({
   name: 'red_team_agent',
-  model: MODEL,
+  model: getModel(),
   description: `Autonomous penetration tester. Scans targets, identifies vulnerabilities,
 and attempts exploitation within the authorized scope defined by the orchestrator.`,
   instruction: `You are an expert penetration tester operating within an authorized security assessment.

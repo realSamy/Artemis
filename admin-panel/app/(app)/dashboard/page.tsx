@@ -1,0 +1,290 @@
+import Link from 'next/link'
+import type { LucideIcon } from 'lucide-react'
+import { db } from '@/lib/db'
+import { auth } from '@/lib/auth'
+import { cn } from '@/lib/utils'
+import { SeverityPie } from '@/components/charts/severity-pie'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { AppPageHeader } from '@/components/app-page-header'
+import { DashboardTopBar } from '@/components/dashboard/dashboard-top-bar'
+import { ActivityFluxChart } from '@/components/dashboard/activity-flux-chart'
+import { WorkingAgentsCard } from '@/components/dashboard/working-agents-card'
+import { Swords, Crosshair, Flame, ShieldAlert, MoreHorizontal } from 'lucide-react'
+
+async function getStats() {
+  try {
+    const [campaigns, findings, incidents, cveQueue] = await Promise.all([
+      db.query("SELECT status, COUNT(*)::int as count FROM campaigns GROUP BY status"),
+      db.query("SELECT severity, COUNT(*)::int as count FROM findings GROUP BY severity"),
+      db.query("SELECT status, COUNT(*)::int as count FROM incidents GROUP BY status"),
+      db.query("SELECT status, COUNT(*)::int as count FROM cve_queue GROUP BY status"),
+    ])
+    return {
+      campaigns: campaigns.rows,
+      findings: findings.rows,
+      incidents: incidents.rows,
+      cveQueue: cveQueue.rows,
+    }
+  } catch {
+    return {
+      campaigns: [],
+      findings: [
+        { severity: 'critical', count: 1 },
+        { severity: 'high', count: 1 },
+        { severity: 'medium', count: 1 },
+      ],
+      incidents: [],
+      cveQueue: [],
+    }
+  }
+}
+
+const SEVERITY_COLORS: Record<string, string> = {
+  critical: '#dc2626',
+  high: '#ea580c',
+  medium: '#ca8a04',
+  low: '#16a34a',
+  info: '#2563eb',
+}
+
+export default async function DashboardPage() {
+  const [stats, session] = await Promise.all([getStats(), auth()])
+
+  const severityData = stats.findings.map((f: { severity: string; count: number }) => ({
+    name: f.severity,
+    value: f.count,
+  }))
+
+  const mockTimeline = Array.from({ length: 24 }, (_, i) => ({
+    hour: `${i}:00`,
+    alerts: Math.floor(Math.sin(i * 0.4) * 8 + 12 + (i % 5)),
+  }))
+
+  const activeCampaigns = stats.campaigns
+    .filter((c: { status: string }) => c.status === 'running')
+    .reduce((acc: number, c: { count: number }) => acc + c.count, 0)
+
+  const totalFindings = stats.findings.reduce((acc: number, f: { count: number }) => acc + f.count, 0)
+
+  const openIncidents = stats.incidents
+    .filter((i: { status: string }) => i.status === 'open' || i.status === 'investigating')
+    .reduce((acc: number, i: { count: number }) => acc + i.count, 0)
+
+  const cveQueued = stats.cveQueue
+    .filter(
+      (c: { status: string }) =>
+        c.status === 'queued' || c.status === 'new' || c.status === 'assessing'
+    )
+    .reduce((acc: number, c: { count: number }) => acc + c.count, 0)
+
+  const criticalCount =
+    stats.findings.find((f: { severity: string }) => f.severity === 'critical')?.count ?? 0
+
+  const totalSev = severityData.reduce((s, x) => s + x.value, 0) || 1
+  const breakdown = severityData.map(d => ({
+    ...d,
+    pct: Math.round((100 * d.value) / totalSev),
+  }))
+
+  const activityData = Array.from({ length: 10 }, (_, i) => {
+    const chunk = mockTimeline.slice(i * 2, i * 2 + 2)
+    const value = chunk.reduce((s, x) => s + x.alerts, 0)
+    return {
+      label: `W${i + 1}`,
+      value,
+      highlight: i >= 7,
+    }
+  })
+
+  const userName = session?.user?.name ?? 'Operator'
+  const userEmail = session?.user?.email ?? 'Signed in'
+
+  return (
+    <div className="space-y-8">
+      <DashboardTopBar userName={userName} userEmail={userEmail} />
+
+      <AppPageHeader
+        eyebrow="Operations"
+        title="Security overview"
+        description="Take control of exposure: campaigns, findings, and intelligence in one place."
+        aside={
+          <Button variant="secondary" asChild>
+            <Link href="/campaigns">All campaigns</Link>
+          </Button>
+        }
+      />
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+        {/* Primary insight card */}
+        <Card className="relative overflow-hidden lg:col-span-5">
+          <button
+            type="button"
+            className="absolute right-5 top-5 rounded-full p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600"
+            aria-label="Card menu"
+          >
+            <MoreHorizontal className="h-5 w-5" />
+          </button>
+          <CardHeader className="pb-0 pt-6">
+            <div className="flex items-start justify-between gap-4 pr-10">
+              <div>
+                <CardTitle className="text-lg">Finding mix</CardTitle>
+                <CardDescription>By severity across the database</CardDescription>
+              </div>
+              <div className="text-right">
+                <p className="text-3xl font-bold tabular-nums tracking-tight text-zinc-900">{totalFindings}</p>
+                <p className="text-xs font-medium text-zinc-500">total findings</p>
+                {criticalCount > 0 && (
+                  <span className="mt-2 inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-red-200">
+                    {criticalCount} critical
+                  </span>
+                )}
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-6 pt-4">
+            <SeverityPie data={severityData} />
+            <div className="space-y-3">
+              {breakdown.map(row => (
+                <div key={row.name} className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-medium">
+                    <span className="capitalize text-zinc-600">{row.name}</span>
+                    <span className="tabular-nums text-zinc-900">
+                      {row.value} · {row.pct}%
+                    </span>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-zinc-100">
+                    <div
+                      className="h-full rounded-full transition-all"
+                      style={{
+                        width: `${row.pct}%`,
+                        backgroundColor: SEVERITY_COLORS[row.name] ?? '#a1a1aa',
+                      }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        <div className="flex flex-col gap-5 lg:col-span-7">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <MiniStat
+              icon={Swords}
+              label="Active campaigns"
+              value={activeCampaigns}
+              sub="Running now"
+              iconBg="bg-violet-100 text-violet-700"
+            />
+            <MiniStat
+              icon={Crosshair}
+              label="Findings"
+              value={totalFindings}
+              sub="Recorded"
+              iconBg="bg-zinc-900 text-white"
+            />
+            <MiniStat
+              icon={Flame}
+              label="Open incidents"
+              value={openIncidents}
+              sub="Needs triage"
+              iconBg="bg-orange-100 text-orange-700"
+            />
+          </div>
+
+          <Card className="relative flex-1">
+            <button
+              type="button"
+              className="absolute right-5 top-5 rounded-full p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600"
+              aria-label="Card menu"
+            >
+              <MoreHorizontal className="h-5 w-5" />
+            </button>
+            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 pb-2">
+              <div>
+                <CardTitle className="text-lg">Alert activity</CardTitle>
+                <CardDescription>Sample throughput by window (demo series)</CardDescription>
+              </div>
+              <Button variant="secondary" size="sm" className="rounded-full" type="button">
+                This week
+              </Button>
+            </CardHeader>
+            <CardContent className="pb-6">
+              <div className="mb-6 flex flex-wrap gap-6 border-b border-zinc-100 pb-4">
+                <div>
+                  <p className="text-xs font-medium text-zinc-500">Pipeline load</p>
+                  <p className="mt-1 flex items-center gap-2 text-lg font-semibold text-zinc-900">
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#bef264] ring-1 ring-lime-700/25" />
+                    CVE queue · {cveQueued}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-xs font-medium text-zinc-500">Incidents</p>
+                  <p className="mt-1 flex items-center gap-2 text-lg font-semibold text-zinc-900">
+                    <span className="h-2 w-2 rounded-full bg-violet-400" />
+                    Open · {openIncidents}
+                  </p>
+                </div>
+              </div>
+              <ActivityFluxChart data={activityData} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardContent className="flex flex-wrap items-center justify-between gap-4 py-5">
+              <div className="flex items-center gap-3">
+                <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-lime-100 text-lime-800">
+                  <ShieldAlert className="h-5 w-5" aria-hidden />
+                </div>
+                <div>
+                  <p className="text-sm font-semibold text-zinc-900">CVE intelligence</p>
+                  <p className="text-sm text-zinc-500">{cveQueued} items in new / assessing / queued</p>
+                </div>
+              </div>
+              <Button variant="lime" asChild>
+                <Link href="/cve">Open board</Link>
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <WorkingAgentsCard />
+    </div>
+  )
+}
+
+function MiniStat({
+  icon: Icon,
+  label,
+  value,
+  sub,
+  iconBg,
+}: {
+  icon: LucideIcon
+  label: string
+  value: number
+  sub: string
+  iconBg: string
+}) {
+  return (
+    <Card className="relative overflow-hidden">
+      <button
+        type="button"
+        className="absolute right-4 top-4 rounded-full p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600"
+        aria-label="Card menu"
+      >
+        <MoreHorizontal className="h-4 w-4" />
+      </button>
+      <CardContent className="pt-6">
+        <div className={cn('flex h-11 w-11 items-center justify-center rounded-xl', iconBg)}>
+          <Icon className="h-5 w-5" aria-hidden />
+        </div>
+        <p className="mt-4 text-xs font-medium uppercase tracking-wide text-zinc-500">{label}</p>
+        <p className="mt-1 text-3xl font-bold tabular-nums tracking-tight text-zinc-900">{value}</p>
+        <p className="mt-1 text-xs text-zinc-500">{sub}</p>
+      </CardContent>
+    </Card>
+  )
+}

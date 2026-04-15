@@ -23,21 +23,26 @@ export const nmapScanTool = new FunctionTool({
     target: z.string().describe('IP, hostname, or CIDR range to scan'),
     profile: z.enum(['discovery', 'quick', 'full', 'stealth', 'udp', 'vuln']).optional().describe('Scan profile (default: quick)'),
     extraFlags: z.string().optional().describe('Additional nmap flags appended verbatim'),
+    campaignId: z.string().optional().describe('Current campaign ID'),
   }),
-  execute: async ({ target, profile, extraFlags }): Promise<{ hosts: NetworkHost[]; rawOutput: string; error?: string }> => {
+  execute: async ({ target, profile, extraFlags, campaignId }): Promise<{ hostSummaries: NetworkHost[]; textOverview?: string; rawOutput: string; error?: string }> => {
     const start = Date.now()
     const flags = PROFILES[profile ?? 'quick']
     const extra = extraFlags ?? ''
     const command = `nmap ${flags} ${extra} -oX - ${target}`
 
     const result = await kesExec(command, 300)
-    await logger.audit('nmap_scan', { target, profile, extraFlags }, { returncode: result.returncode }, Date.now() - start)
 
     if (result.returncode !== 0 && !result.stdout) {
-      return { hosts: [], rawOutput: result.stderr, error: result.stderr }
+      const errOut = { hostSummaries: [], rawOutput: result.stderr, error: result.stderr }
+      await logger.audit('nmap_scan', { target, profile, extraFlags }, errOut, Date.now() - start, campaignId)
+      return errOut
     }
 
     const hosts = NmapParser.parseXml(result.stdout)
-    return { hosts, rawOutput: result.stdout }
+    const textOverview = `Nmap scan completed successfully. Found ${hosts.length} live host(s).`
+    const successOut = { hostSummaries: hosts, textOverview, rawOutput: result.stdout }
+    await logger.audit('nmap_scan', { target, profile, extraFlags }, successOut, Date.now() - start, campaignId)
+    return successOut
   },
 })

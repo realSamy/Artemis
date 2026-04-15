@@ -13,8 +13,9 @@ export const niktoScanTool = new FunctionTool({
     target: z.string().describe('Target URL or host:port to scan'),
     tuning: z.string().optional().describe('Nikto scan tuning options'),
     extraFlags: z.string().optional().describe('Additional nikto flags'),
+    campaignId: z.string().optional().describe('Current campaign ID'),
   }),
-  execute: async ({ target, tuning, extraFlags }) => {
+  execute: async ({ target, tuning, extraFlags, campaignId }) => {
     const start = Date.now()
     let command = `nikto -h ${target} -Format txt`
 
@@ -24,7 +25,7 @@ export const niktoScanTool = new FunctionTool({
     const result = await kesExec(command, 300)
     const parsed = GenericParser.summarize(result.stdout)
 
-    await logger.audit('nikto_scan', { target }, { keyFindings: parsed.keyFindings.length }, Date.now() - start)
+    await logger.audit('nikto_scan', { target }, { findingsCount: parsed.keyFindings.length }, Date.now() - start, campaignId)
 
     return {
       ...parsed,

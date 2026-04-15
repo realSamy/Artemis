@@ -15,8 +15,9 @@ export const gobusterScanTool = new FunctionTool({
     wordlist: z.string().optional().describe('Path to wordlist file'),
     extensions: z.string().optional().describe("File extensions to search e.g. 'php,html,txt'"),
     extraFlags: z.string().optional().describe('Additional gobuster flags'),
+    campaignId: z.string().optional().describe('Current campaign ID'),
   }),
-  execute: async ({ url, mode, wordlist, extensions, extraFlags }) => {
+  execute: async ({ url, mode, wordlist, extensions, extraFlags, campaignId }) => {
     const start = Date.now()
     const m = mode ?? 'dir'
     const wl = wordlist ?? '/usr/share/wordlists/dirb/common.txt'
@@ -32,7 +33,7 @@ export const gobusterScanTool = new FunctionTool({
       .split('\n')
       .filter(l => l.includes('Status:') || l.includes('Found:'))
 
-    await logger.audit('gobuster_scan', { url, mode: m }, { discoveries: discoveries.length }, Date.now() - start)
+    await logger.audit('gobuster_scan', { url, mode: m }, { discoveries: discoveries.length }, Date.now() - start, campaignId)
 
     return {
       discoveries,

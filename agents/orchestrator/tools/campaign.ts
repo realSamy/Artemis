@@ -18,6 +18,45 @@ export const createCampaignTool = new FunctionTool({
   }),
   execute: async ({ name, targetScope, maxRiskLevel, createdBy }) => {
     const start = Date.now()
+
+    /** Admin panel + Redis job set this so we reuse the queued row instead of inserting a duplicate. */
+    const seeded = process.env.ARTEMIS_ACTIVE_CAMPAIGN_ID?.trim()
+    if (seeded) {
+      const existing = await db.query(
+        'SELECT id, name, target_scope, status FROM campaigns WHERE id = $1',
+        [seeded]
+      )
+      const row = existing.rows[0] as
+        | { id: string; name: string; target_scope: string[]; status: string }
+        | undefined
+
+      if (row?.status === 'running') {
+        return { campaignId: seeded, status: 'running', targetScope: row.target_scope }
+      }
+
+      if (row?.status === 'queued') {
+        await db.query(
+          `UPDATE campaigns
+           SET status = 'running', started_at = COALESCE(started_at, NOW()), max_risk_level = $2, created_by = COALESCE(created_by, $3)
+           WHERE id = $1`,
+          [seeded, maxRiskLevel, createdBy]
+        )
+        await publish('campaign_status', {
+          campaignId: seeded,
+          status: 'running',
+          message: `Campaign "${row.name}" started (from admin queue)`,
+        })
+        await logger.audit(
+          'create_campaign',
+          { name: row.name, targetScope: row.target_scope, maxRiskLevel, createdBy, adoptedExistingRow: true },
+          { campaignId: seeded },
+          Date.now() - start,
+          seeded
+        )
+        return { campaignId: seeded, status: 'running', targetScope: row.target_scope }
+      }
+    }
+
     const campaignId = uuid()
 
     await db.query(

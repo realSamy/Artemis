@@ -45,18 +45,21 @@ export function AgentFeed({ campaignId }: { campaignId: string }) {
   }, [lines])
 
   return (
-    <div className="rounded-xl border border-border bg-zinc-950 p-4 font-mono text-xs h-96 overflow-y-auto">
+    <div className="h-96 overflow-y-auto border-t border-zinc-200 bg-zinc-950 p-4 font-mono text-xs text-zinc-300">
       {lines.length === 0 && (
         <div className="text-zinc-600 italic">Waiting for agent events...</div>
       )}
-      {lines.map((line, i) => (
-        <div key={i} className={`mb-0.5 ${colorMap[line.type] ?? 'text-zinc-300'}`}>
-          <span className="text-zinc-600">{line.timestamp}</span>
-          {' '}
-          <span className="text-purple-400">[{line.agent}]</span>
-          {' '}{line.content}
-        </div>
-      ))}
+      {lines.map((line, i) => {
+        const timeStr = line.timestamp ? new Date(line.timestamp).toLocaleTimeString([], { hour12: false }) : ''
+        return (
+          <div key={i} className={`mb-0.5 ${colorMap[line.type] ?? 'text-zinc-300'}`}>
+            <span className="text-zinc-500">[{timeStr}]</span>
+            {' '}
+            <span className="text-purple-400 font-semibold">[{line.agent}]</span>
+            {' '}{line.content}
+          </div>
+        )
+      })}
       <div ref={bottomRef} />
     </div>
   )

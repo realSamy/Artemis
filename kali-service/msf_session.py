@@ -1,4 +1,5 @@
 import pexpect
+import re
 import threading
 import uuid
 import time
@@ -13,21 +14,32 @@ class MsfSession:
     Thread-safe via internal lock.
     """
 
+    # Match both old "msf6 >" and new "msf >" prompts.
+    # Use \x1b\[[0-9;]*m to skip embedded ANSI SGR sequences that
+    # msfconsole injects (underline, reset, etc.).
+    _A = r"(?:\x1b\[[0-9;]*m)*"          # optional ANSI escape(s)
+
     PROMPTS = [
-        "msf6 > ",
-        r"msf6 exploit\(.*\) > ",
-        r"msf6 auxiliary\(.*\) > ",
-        r"msf6 post\(.*\) > ",
-        "meterpreter > ",
-        r"\$\s*$",
+        rf"{_A}msf(?:6)?{_A}\s{_A}>\s",                          # plain prompt
+        rf"{_A}msf(?:6)?{_A}\s{_A}exploit\(.*?\){_A}\s{_A}>\s",  # exploit module
+        rf"{_A}msf(?:6)?{_A}\s{_A}auxiliary\(.*?\){_A}\s{_A}>\s", # auxiliary module
+        rf"{_A}msf(?:6)?{_A}\s{_A}post\(.*?\){_A}\s{_A}>\s",     # post module
+        rf"{_A}meterpreter{_A}\s{_A}>\s",                         # meterpreter
+        r"\$\s*$",                                                 # shell
     ]
     TIMEOUT = 120
+
+    # Strip ANSI control sequences from collected output
+    _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
     def __init__(self):
         self.session_id = str(uuid.uuid4())
         self._child: Optional[pexpect.spawn] = None
         self._lock = threading.Lock()
         self._created_at = time.time()
+
+    def _strip_ansi(self, text: str) -> str:
+        return self._ANSI_RE.sub("", text) if text else text
 
     def start(self) -> dict:
         """Spawn msfconsole in a PTY and wait for first prompt."""
@@ -59,7 +71,7 @@ class MsfSession:
 
             try:
                 idx = self._child.expect(patterns, timeout=self.TIMEOUT)
-                output = self._child.before.strip()
+                output = self._strip_ansi(self._child.before.strip())
                 return {
                     "command": command,
                     "output": output,
@@ -67,7 +79,7 @@ class MsfSession:
                     "success": True,
                 }
             except pexpect.TIMEOUT:
-                partial = self._child.before
+                partial = self._strip_ansi(self._child.before)
                 return {
                     "command": command,
                     "output": partial,
