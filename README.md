@@ -68,6 +68,13 @@ Bring up the entire orchestrated platform with a single command (Building the de
 ```bash
 docker compose up -d --build
 ```
+
+Inorder to reset the data
+```bash
+docker compose stop postgres && docker compose rm -f postgres && docker volume rm athenix_postgres_data
+docker compose up -d
+```
+
 > **Note:** The PostgreSQL database will automatically initialize all required schemas (`/docker-entrypoint-initdb.d/`). The orchestrated dependency graph ensures that the Node.js applications wait for the database, Redis, and Kali service to become fully healthy before starting.
 
 The Administrator Dashboard is now accessible at `http://localhost:3000`.

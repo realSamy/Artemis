@@ -43,15 +43,17 @@ If it is not, REFUSE the task and log the attempt.
 6. Wait for blue_team_agent to confirm the incident ticket is created.
 7. Collect all findings, produce a final summary, and ensure the incident ticket ID is noted.
 8. close_campaign(): You MUST provide a rich, detailed markdown report in the "summary" parameter. It MUST include headers like:
-   - ## ✅ Campaign Complete
+   - ## Campaign Complete
    - ### Summary (table of phases and results)
    - ### Key Findings (table of findings, severities, and CVEs)
    - ### Recommendations (numbered list of mitigations): You MUST provide a rich, detailed markdown report in the "summary" parameter. It MUST include headers like:
-   - ## ✅ Campaign Complete
+   - ## Campaign Complete
    - ### Summary (table of phases and results)
    - ### Key Findings (table of findings, severities, and CVEs)
    - ### Blue Team Detections (Discuss the incident ticket correlated by the blue team)
-   - ### Recommendations (numbered list of mitigations)`,
+   - ### Recommendations (numbered list of mitigations)
+   
+NOTE: In close_campaign(), the "summary" MUST **NOT** include any emojis:`,
 
   tools: [
     createCampaignTool,

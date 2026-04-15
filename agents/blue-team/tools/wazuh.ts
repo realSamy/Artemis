@@ -8,6 +8,7 @@ if (process.env.WAZUH_VERIFY_SSL === 'false') {
 
 const logger = createLogger('blue_team_agent')
 import { db } from '../../shared/db-client.js'
+import { redis } from '../../shared/redis-client.js'
 import { v4 as uuid } from 'uuid'
 
 const WAZUH_URL = process.env.WAZUH_API_URL ?? 'https://localhost:55000'
@@ -57,76 +58,85 @@ async function wazuhFetch(path: string): Promise<any> {
 export const getAlertsTool = new FunctionTool({
   name: 'get_wazuh_alerts',
   description:
-    'Fetch manager logs filtered by level and daemon tag. ' +
-    'Used to identify issues with Wazuh agents and daemons.',
+    'Fetch security alerts from the SIEM database. Features full security telemetry including vulnerabilities, attacks, and path traversals.',
   parameters: z.object({
-    level: z
-      .enum(['debug', 'info', 'warning', 'error', 'critical'])
-      .optional()
-      .describe('Minimum log level severity (default warning)'),
-    tag: z
-      .string()
-      .optional()
-      .describe('Daemon tag (e.g. ossec-authd, wazuh-modulesd)'),
+    minSeverity: z.number().optional().describe('Minimum severity level of alert (1 to 15, default 6)'),
     limit: z.number().optional().describe('Max entries to return (default 100)'),
-    sort: z.string().optional().describe('Sort field, prefix with - for desc (default "-timestamp")'),
   }),
-  execute: async ({ level, tag, limit, sort }) => {
+  execute: async ({ minSeverity, limit }) => {
     try {
-      const levelsToFetch = ['warning', 'error', 'critical']
-      let allLogs: any[] = []
-      
-      for (const lvl of levelsToFetch) {
-        const q = new URLSearchParams()
-        q.set('level', lvl)
-        q.set('limit', String(limit ?? 100))
-        q.set('sort', sort ?? '-timestamp')
-        if (tag) q.set('tag', tag)
+      const dbResult = await db.query(
+        `SELECT timestamp, agent_name, rule_id, rule_description, severity, src_ip, dst_ip, raw_log
+         FROM siem_alerts
+         WHERE severity >= $1
+         ORDER BY timestamp DESC
+         LIMIT $2`,
+        [minSeverity ?? 6, limit ?? 100]
+      )
 
-        const apiResult = await wazuhFetch(`/manager/logs?${q.toString()}`)
-        if (apiResult?.data && Array.isArray(apiResult.data.affected_items)) {
-          allLogs = allLogs.concat(apiResult.data.affected_items)
-        }
-      }
-
-      allLogs.sort((a, b) => {
-        const t1 = new Date(a.timestamp || 0).getTime()
-        const t2 = new Date(b.timestamp || 0).getTime()
-        return sort === '-timestamp' ? t2 - t1 : t1 - t2
-      })
-      allLogs = allLogs.slice(0, limit ?? 100)
-
-      for (const log of allLogs) {
-         const id = uuid()
-         const timestamp = log.timestamp || new Date().toISOString()
-         const ruleDesc = log.description || 'Manager log'
-
-         let sev = 3
-         if (log.level === 'warning') sev = 6
-         if (log.level === 'error') sev = 8
-         if (log.level === 'critical') sev = 12
-
-         const dup = await db.query('SELECT 1 FROM siem_alerts WHERE rule_description = $1 AND timestamp = $2', [ruleDesc, timestamp])
-         if (dup.rowCount === 0) {
-            await db.query(
-              `INSERT INTO siem_alerts
-               (id, timestamp, agent_id, agent_name, rule_id, rule_description, severity, raw_log)
-               VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-              [
-                id, timestamp, '000', 'wazuh-manager', 0, ruleDesc,
-                sev, JSON.stringify(log)
-              ]
-            )
-         }
-      }
-      return { data: { items: allLogs } }
+      return { data: { items: dbResult.rows } }
     } catch (err) {
       logger.error('get_wazuh_alerts failed', { error: String(err) })
       return { error: `get_wazuh_alerts failed: ${(err as Error).message}` }
     }
   },
 })
+export const drainRedisAlertsTool = new FunctionTool({
+  name: 'drain_redis_alerts',
+  description: 'Pulls all pending Wazuh alert logs out of the Redis queue and saves them to the SIEM database. MUST be called before get_wazuh_alerts.',
+  parameters: z.object({}),
+  execute: async () => {
+    let count = 0;
+    try {
+      while (true) {
+        const item = await redis.lpop('wazuh_alerts');
+        if (!item) break; // queue is empty
 
+        const raw = item;
+        let parsed;
+        try {
+          parsed = JSON.parse(raw);
+        } catch (e) { continue; }
+
+        let alert = parsed;
+        if (parsed.message && typeof parsed.message === 'string') {
+          try {
+            alert = JSON.parse(parsed.message);
+          } catch(e) {}
+        }
+
+        if (!alert || !alert.rule) continue;
+
+        const id = uuid();
+        const timestamp = alert.timestamp || new Date().toISOString();
+        const agentId = alert.agent?.id || '000';
+        const agentName = alert.agent?.name || 'unknown';
+        const ruleId = parseInt(alert.rule?.id || '0', 10) || 0;
+        const ruleDesc = alert.rule?.description || 'Unknown event';
+        const mitre = alert.rule?.mitre ? { id: alert.rule.mitre.id?.[0], tactic: alert.rule.mitre.tactic?.[0] } : null;
+        const severity = parseInt(alert.rule?.level || '1', 10) || 1;
+        const srcIp = alert.agent?.ip || alert.data?.srcip || null;
+        const dstIp = alert.data?.destip || null;
+
+        await db.query(
+          `INSERT INTO siem_alerts
+            (id, timestamp, agent_id, agent_name, rule_id, rule_description, rule_mitre, severity, src_ip, dst_ip, raw_log)
+           VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11)`,
+          [
+            id, timestamp, agentId, agentName, ruleId, ruleDesc,
+            JSON.stringify(mitre ? [mitre] : []),
+            severity, srcIp, dstIp, JSON.stringify(alert)
+          ]
+        );
+        count++;
+      }
+      return { data: { message: `Successfully drained ${count} new alerts from Redis into the SIEM database.` } };
+    } catch (err) {
+      logger.error('drain_redis_alerts failed', { error: String(err) })
+      return { error: `drain_redis_alerts failed: ${(err as Error).message}` }
+    }
+  },
+})
 export const getManagerStatusTool = new FunctionTool({
   name: 'get_wazuh_manager_status',
   description: 'Get the status of all Wazuh manager daemons.',

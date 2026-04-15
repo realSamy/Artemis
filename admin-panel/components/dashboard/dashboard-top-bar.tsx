@@ -8,10 +8,11 @@ import { Search, Bell, ChevronDown, LogOut, UserRound, Server, Target, ShieldAle
 type Props = {
   userName: string
   userEmail: string
+  userImage?: string | null
   notificationDot?: boolean
 }
 
-export function DashboardTopBar({ userName, userEmail, notificationDot = true }: Props) {
+export function DashboardTopBar({ userName, userEmail, userImage, notificationDot = true }: Props) {
   const [avatarFailed, setAvatarFailed] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
   const menuRef = useRef<HTMLDivElement>(null)
@@ -163,10 +164,10 @@ export function DashboardTopBar({ userName, userEmail, notificationDot = true }:
           aria-haspopup="menu"
         >
           <span className="relative flex h-11 w-11 shrink-0 overflow-hidden rounded-full bg-zinc-900 text-sm font-semibold text-white ring-2 ring-white shadow-sm">
-            {!avatarFailed ? (
+            {userImage && !avatarFailed ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src="/api/profile/avatar"
+                src={userImage}
                 alt=""
                 className="h-full w-full object-cover"
                 onError={() => setAvatarFailed(true)}

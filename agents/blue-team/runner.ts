@@ -27,8 +27,8 @@ async function runMonitoringCycle(
   userId: string
 ): Promise<boolean> {
   const message = createUserContent(
-    'Run a monitoring cycle: fetch recent Wazuh alerts (severity >= 6, latest), correlate them, classify incidents, and suggest detection improvements.'
-  )
+    'Run a monitoring cycle: drain the Redis alerts, fetch recent Wazuh alerts (severity >= 6, latest), correlate them, classify incidents, and suggest detection improvements.'
+  )        
 
   let hitRateLimit = false
 

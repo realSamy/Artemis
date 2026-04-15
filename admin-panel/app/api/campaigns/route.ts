@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
 import { v4 as uuid } from 'uuid'
 import { ensureRedisConnected } from '@/lib/redis-client'
+import { auth } from '@/lib/auth'
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl
@@ -24,6 +25,13 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const session = await auth()
+  if (!session?.user) {
+    return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  }
+
+  const createdBy = session.user.email || (session.user as any).username || session.user.name || 'unknown'
+
   const body = await req.json()
   const { name, targetScope, maxRiskLevel, enableCveTesting } = body
 
@@ -35,7 +43,7 @@ export async function POST(req: NextRequest) {
   await db.query(
     `INSERT INTO campaigns (id, name, target_scope, max_risk_level, created_by, status)
      VALUES ($1, $2, $3, $4, $5, 'queued')`,
-    [id, name, targetScope, maxRiskLevel ?? 'high', 'admin@artemis.local']
+    [id, name, targetScope, maxRiskLevel ?? 'high', createdBy]
   )
 
   const payload = {
@@ -44,6 +52,7 @@ export async function POST(req: NextRequest) {
     targetScope,
     maxRiskLevel: maxRiskLevel ?? 'high',
     enableCveTesting: enableCveTesting ?? true,
+    createdBy,
   }
 
   try {

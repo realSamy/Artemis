@@ -57,6 +57,14 @@ const SEVERITY_COLORS: Record<string, string> = {
 export default async function DashboardPage() {
   const [stats, session] = await Promise.all([getStats(), auth()])
 
+  let dbImage = null
+  if (session?.user?.id) {
+    try {
+       const res = await db.query('SELECT image_url FROM users WHERE id = $1', [session.user.id])
+       dbImage = res.rows[0]?.image_url
+    } catch(err) {}
+  }
+
   const severityData = stats.findings.map((f: { severity: string; count: number }) => ({
     name: f.severity,
     value: f.count,
@@ -117,10 +125,11 @@ export default async function DashboardPage() {
 
   const userName = session?.user?.name ?? 'Operator'
   const userEmail = session?.user?.email ?? 'Signed in'
+  const userImage = dbImage ?? session?.user?.image ?? null
 
   return (
     <div className="flex flex-col gap-6">
-      <DashboardTopBar userName={userName} userEmail={userEmail} />
+      <DashboardTopBar userName={userName} userEmail={userEmail} userImage={userImage} />
 
       <AppPageHeader
         eyebrow="Operations"

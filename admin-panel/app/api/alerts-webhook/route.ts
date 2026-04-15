@@ -21,8 +21,8 @@ export async function POST(req: NextRequest) {
     const ruleDesc = alert.rule?.description || 'Unknown event'
     const mitre = alert.rule?.mitre ? { id: alert.rule.mitre.id?.[0], tactic: alert.rule.mitre.tactic?.[0] } : null
     const severity = parseInt(alert.rule?.level || '1', 10)
-    
-    const srcIp = alert.data?.srcip || null
+
+    const srcIp = alert.agent?.ip || alert.data?.srcip || null
     const dstIp = alert.data?.destip || null
 
     await db.query(

@@ -1,9 +1,10 @@
 import { LlmAgent } from '@google/adk'
 import {
-  getAlertsTool,
   getManagerStatusTool,
+  getAlertsTool,
   getAgentsTool,
   getLogsSummaryTool,
+  drainRedisAlertsTool,
 } from './tools/wazuh.js'
 import { correlateEventsTool } from './tools/correlate.js'
 import { triggerActiveResponseTool } from './tools/respond.js'
@@ -22,8 +23,8 @@ classifies incidents, triggers active responses, and improves detection coverage
 ## Your Workflow
 
 ### Continuous Monitoring Mode
-1. Call get_wazuh_logs_summary() to identify daemons with warnings/errors
-2. Call get_wazuh_alerts() with level "warning" or "error" to fetch details
+1. Call drain_redis_alerts() to ingest the latest Wazuh alerts into the database
+2. Call get_wazuh_alerts() to fetch details of new activity 
 3. Group related events using correlate_events()
 4. For each correlated group, determine: true positive or false positive?
 5. For true positives: create_incident_ticket() with full context
@@ -32,7 +33,7 @@ classifies incidents, triggers active responses, and improves detection coverage
 
 ### Campaign Correlation Mode (When requested by Orchestrator)
 1. You will be asked to create an incident ticket for a finished campaign.
-2. Call get_wazuh_alerts() (e.g., limit=50) to retrieve all recent detections.
+2. Call drain_redis_alerts() to sync alerts, then get_wazuh_alerts() (e.g., limit=50) to retrieve detections.
 3. Call correlate_events() passing the alerts you just fetched to identify clusters of activity.
 4. Call create_incident_ticket() packaging the correlated groups into a unified ticket.
 5. Return the generated incidentId back to the Orchestrator.
@@ -65,6 +66,7 @@ Only trigger active response for:
 Always explain your reasoning in create_incident_ticket() — this is the audit trail.`,
 
   tools: [
+    drainRedisAlertsTool,
     getAlertsTool,
     getManagerStatusTool,
     getAgentsTool,

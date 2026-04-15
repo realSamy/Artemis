@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
+import { signOut } from 'next-auth/react'
 import { cn } from '@/lib/utils'
 import {
   BarChart2,
@@ -15,6 +16,7 @@ import {
   Monitor,
   Plus,
   Sparkles,
+  LogOut,
 } from 'lucide-react'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Separator } from '@/components/ui/separator'
@@ -113,7 +115,7 @@ export function Sidebar({
         </nav>
       </ScrollArea>
 
-      <div className="mt-auto p-4">
+      <div className="mt-auto p-4 space-y-3">
         <div className="overflow-hidden rounded-2xl bg-gradient-to-br from-[#d9f99d] via-[#bef264] to-[#84cc16] p-5 shadow-lg shadow-lime-900/20">
           <div className="mb-1 flex items-center gap-2 text-zinc-900">
             <Sparkles className="h-4 w-4" aria-hidden />
@@ -130,6 +132,14 @@ export function Sidebar({
             New campaign
           </Link>
         </div>
+
+        <button
+          onClick={() => signOut({ callbackUrl: '/login' })}
+          className="flex w-full items-center justify-center gap-2 rounded-full border border-zinc-800 bg-transparent py-2.5 text-sm font-medium text-zinc-400 transition-colors hover:bg-white/[0.06] hover:text-white"
+        >
+          <LogOut className="h-4 w-4" aria-hidden />
+          Sign out
+        </button>
       </div>
     </aside>
   )

@@ -34,6 +34,14 @@ export function SetupForm() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
 
+  const initials = (name || 'A')
+    .trim()
+    .split(/\s+/)
+    .map(n => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+
   async function onPickImage(f: File | null) {
     setError('')
     setImageDataUrl(null)
@@ -43,8 +51,8 @@ export function SetupForm() {
       setError('Use a PNG, JPEG, or WebP image')
       return
     }
-    if (f.size > 350_000) {
-      setError('Image should be under 350KB')
+    if (f.size > 500_000) {
+      setError('Image should be under 500KB')
       return
     }
     try {
@@ -147,7 +155,9 @@ export function SetupForm() {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={imagePreview} alt="" className="h-full w-full object-cover" />
                 ) : (
-                  <UserCircle2 className="h-12 w-12" aria-hidden />
+                  <span className="flex h-full w-full items-center justify-center bg-zinc-900 text-2xl font-semibold text-white">
+                    {initials}
+                  </span>
                 )}
               </label>
               <span className="text-xs text-zinc-500">Profile picture (optional)</span>

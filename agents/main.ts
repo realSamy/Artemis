@@ -30,7 +30,7 @@ const AGENTS: AgentDef[] = [
     name: 'cve-executor',
     script: resolve(__dirname, 'orchestrator/cve-executor.js'),
     restartDelay: 5_000,
-  },
+  }
 ]
 
 const children = new Map<string, ChildProcess>()
