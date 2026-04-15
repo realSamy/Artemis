@@ -20,8 +20,19 @@ services:
     restart: unless-stopped
 
   vuln-apache:
-    image: httpd:2.4.49
+    build:
+      context: ./vuln-apache
+      dockerfile: Dockerfile
     networks:
       target-net:
         ipv4_address: 172.30.0.12
+    restart: unless-stopped
+
+  secure-apache:
+    build:
+      context: ./secure-apache
+      dockerfile: Dockerfile
+    networks:
+      target-net:
+        ipv4_address: 172.30.0.13
     restart: unless-stopped

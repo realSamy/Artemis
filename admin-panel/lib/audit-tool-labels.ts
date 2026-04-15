@@ -14,13 +14,29 @@ export function formatAuditAgentName(agentName: string): string {
   return titleCaseSnake(s)
 }
 
-/** Brand / non-standard labels for audit_log.tool_name (otherwise titleCaseSnake) */
 const TOOL_LABEL_OVERRIDES: Record<string, string> = {
+  // Metasploit
+  run_exploit: 'MSF Exploit',
+  run_msf_command: 'MSF Console',
+  msf_search: 'MSF Search',
+  msf_session_cleanup: 'MSF Cleanup',
+  // Scanning
+  nmap_scan: 'Nmap Scan',
   sqlmap_scan: 'SQLMap',
   gobuster_scan: 'Gobuster',
   nuclei_scan: 'Nuclei',
-  search_exploitdb: 'Exploit-DB search',
-  search_github_poc: 'GitHub PoC search',
+  nikto_scan: 'Nikto',
+  searchsploit: 'SearchSploit',
+  // Command execution
+  run_command: 'Shell Command',
+  start_listener: 'Start Listener',
+  check_listener: 'Check Listener',
+  kill_listener: 'Kill Listener',
+  get_local_ip: 'Local IP',
+  // CVE Intel
+  search_exploitdb: 'Exploit-DB Search',
+  search_github_poc: 'GitHub PoC Search',
+  // Blue Team
   suggest_detection_rule: 'Detection Rule',
   get_wazuh_alerts: 'Wazuh Alerts',
   respond_to_incident: 'Blue Team Response',

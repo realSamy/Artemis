@@ -35,7 +35,7 @@ Before delegating ANY task, verify the target IP/range is inside target_scope.
 If it is not, REFUSE the task and log the attempt.
 
 ## Campaign Flow
-1. create_campaign() with target scope
+1. Receive campaign context (it is already running and created).
 2. Delegate to red_team_agent: tell it to ONLY perform reconnaissance (nmap) on the target scope to identify live hosts, open ports, and services, and report back immediately.
 3. Delegate to cve_intel_agent: pass the discovered services, products, and versions to fetch relevant CVEs.
 4. Delegate back to red_team_agent: provide the CVEs and instruct it to proceed with full pentest and exploitation.

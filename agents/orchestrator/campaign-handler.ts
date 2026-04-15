@@ -80,9 +80,11 @@ async function processCampaignRequest(
 - CVE Testing: ${campaign.enableCveTesting ? 'enabled' : 'disabled'}
 ${idLine}
 
-Execute the full campaign workflow: create the campaign (or use the existing id above), run CVE intelligence, then perform penetration testing on all targets in scope. Monitor blue team detections throughout.
+Execute the full campaign workflow: run CVE intelligence, then perform penetration testing on all targets in scope. Monitor blue team detections throughout.
+The campaign is ALREADY CREATED and MARKED RUNNING. DO NOT call create_campaign() or update_campaign() to start it.
+When everything is fully finished, call close_campaign() with a detailed summary.
 
-IMPORTANT: You MUST use your tools. Start by calling create_campaign(), then delegate to your sub-agents using the agent tools. Do NOT just respond with text.`
+IMPORTANT: You MUST use your tools. Start by delegating to your sub-agents using the agent tools. Do NOT just respond with text.`
     )
 
     logger.info('Sending message to orchestrator agent...')

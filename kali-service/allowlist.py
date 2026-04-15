@@ -1,48 +1,46 @@
-ALLOWED_COMMANDS = {
+import os
+
+# ── Core pentest tools (always allowed) ──────────────────────────
+_BASE_ALLOWED = {
     # Network scanning
-    "nmap",
-    "masscan",
-    "zmap",
+    "nmap", "masscan", "zmap",
     # Web assessment
-    "nikto",
-    "gobuster",
-    "ffuf",
-    "dirb",
-    "whatweb",
+    "nikto", "gobuster", "ffuf", "dirb", "whatweb", "wfuzz",
     # Vulnerability scanning
-    "nuclei",
-    "openvas-start",
+    "nuclei", "openvas-start",
     # Exploitation
-    "msfconsole",
-    "msfvenom",
+    "msfconsole", "msfvenom", "searchsploit",
     # Web attacks
-    "sqlmap",
-    "wpscan",
+    "sqlmap", "wpscan",
     # Password attacks
-    "hydra",
-    "medusa",
-    "john",
-    "hashcat",
+    "hydra", "medusa", "john", "hashcat",
     # Enumeration
-    "enum4linux",
-    "nbtscan",
-    "smbclient",
-    "rpcclient",
-    "ldapsearch",
+    "enum4linux", "nbtscan", "smbclient", "rpcclient", "ldapsearch",
+    "snmpwalk", "snmpcheck", "snmpget", "snmpbulkwalk",
+    "dnsrecon", "fierce",
+    # SSL / TLS
+    "sslscan", "testssl.sh",
     # Network utilities
-    "curl",
-    "wget",
-    "ping",
-    "traceroute",
-    "dig",
-    "host",
-    "whois",
-    "nc",
+    "curl", "wget", "ping", "traceroute", "dig", "host", "whois",
+    "nc", "ncat", "socat",
+    "arp-scan", "hping3", "tcpdump",
     # Impacket suite
-    "impacket-smbclient",
-    "impacket-psexec",
-    "impacket-secretsdump",
-    "impacket-GetUserSPNs",
+    "impacket-smbclient", "impacket-psexec",
+    "impacket-secretsdump", "impacket-GetUserSPNs",
+    # Post-exploitation / proof utilities
+    "whoami", "id", "uname", "hostname", "ifconfig", "ip",
+    "cat", "head", "tail", "grep", "awk", "sed", "find", "ls",
+    # Scripting (needed for one-liners / custom PoCs)
+    "python3", "python", "bash", "sh",
+    # Netexec (crackmapexec successor)
+    "netexec", "crackmapexec",
+}
+
+# Allow operators to extend the allowlist without code changes:
+#   KES_EXTRA_ALLOWED="responder,amass,subfinder"
+_extra = os.getenv("KES_EXTRA_ALLOWED", "")
+ALLOWED_COMMANDS = _BASE_ALLOWED | {
+    cmd.strip() for cmd in _extra.split(",") if cmd.strip()
 }
 
 HIGH_RISK_COMMANDS = {
@@ -53,6 +51,8 @@ HIGH_RISK_COMMANDS = {
     "medusa",
     "impacket-psexec",
     "impacket-secretsdump",
+    "netexec",
+    "crackmapexec",
 }
 
 BLOCKED_FLAGS = {
@@ -60,7 +60,6 @@ BLOCKED_FLAGS = {
     "--os-shell",
     "--file-write",
     "--file-dest",
-    "-e",
 }
 
 

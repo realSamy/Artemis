@@ -24,10 +24,15 @@ class MsfSession:
         rf"{_A}msf(?:6)?{_A}\s{_A}exploit\(.*?\){_A}\s{_A}>\s",  # exploit module
         rf"{_A}msf(?:6)?{_A}\s{_A}auxiliary\(.*?\){_A}\s{_A}>\s", # auxiliary module
         rf"{_A}msf(?:6)?{_A}\s{_A}post\(.*?\){_A}\s{_A}>\s",     # post module
+        rf"{_A}msf(?:6)?{_A}\s{_A}payload\(.*?\){_A}\s{_A}>\s",  # payload module
+        rf"{_A}msf(?:6)?{_A}\s{_A}evasion\(.*?\){_A}\s{_A}>\s",  # evasion module
+        rf"{_A}msf(?:6)?{_A}\s{_A}nop\(.*?\){_A}\s{_A}>\s",      # nop module
         rf"{_A}meterpreter{_A}\s{_A}>\s",                         # meterpreter
         r"\$\s*$",                                                 # shell
+        r"#\s*$",                                                  # root shell
     ]
-    TIMEOUT = 120
+    DEFAULT_TIMEOUT = 120
+    EXPLOIT_TIMEOUT = 180
 
     # Strip ANSI control sequences from collected output
     _ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
@@ -47,7 +52,7 @@ class MsfSession:
         self._child = pexpect.spawn(
             "msfconsole -q -x 'version'",
             encoding="utf-8",
-            timeout=self.TIMEOUT,
+            timeout=self.DEFAULT_TIMEOUT,
             dimensions=(50, 220),
         )
         idx = self._child.expect(self.PROMPTS, timeout=90)
@@ -57,8 +62,18 @@ class MsfSession:
             "initial_prompt": self.PROMPTS[idx],
         }
 
-    def run(self, command: str, custom_prompt: Optional[str] = None) -> dict:
-        """Send a command and collect output until the next prompt."""
+    def run(self, command: str, timeout: Optional[int] = None,
+            custom_prompt: Optional[str] = None) -> dict:
+        """Send a command and collect output until the next prompt.
+
+        Args:
+            command: The MSF command to execute.
+            timeout: Per-command timeout override (seconds).
+                     Defaults to DEFAULT_TIMEOUT (120s).
+            custom_prompt: Optional regex to add to the prompt list.
+        """
+        effective_timeout = timeout or self.DEFAULT_TIMEOUT
+
         with self._lock:
             if not self._child or not self._child.isalive():
                 return {"error": "Session is not alive", "success": False}
@@ -70,7 +85,7 @@ class MsfSession:
             )
 
             try:
-                idx = self._child.expect(patterns, timeout=self.TIMEOUT)
+                idx = self._child.expect(patterns, timeout=effective_timeout)
                 output = self._strip_ansi(self._child.before.strip())
                 return {
                     "command": command,
@@ -83,7 +98,7 @@ class MsfSession:
                 return {
                     "command": command,
                     "output": partial,
-                    "error": f"Timeout after {self.TIMEOUT}s",
+                    "error": f"Timeout after {effective_timeout}s",
                     "success": False,
                 }
             except pexpect.EOF:

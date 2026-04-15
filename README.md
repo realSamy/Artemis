@@ -23,12 +23,12 @@
 Athenix is a comprehensive, multi-agent AI-powered cybersecurity platform designed for autonomous offensive penetration testing and real-time defensive Security Information and Event Management (SIEM) monitoring. Built upon the Agent Development Kit (ADK) and powered by Large Language Models (such as Google Gemini and local models natively via Ollama), Athenix systematically evaluates network infrastructures, tracks vulnerabilities, and identifies structural defense shortcomings in an automated continuous loop.
 
 ## 2. Core Features
-- **Autonomous Penetration Testing**: Deploys a Red Team agent capable of intelligently chaining Kali Linux tooling (e.g., Nmap, Metasploit, Nuclei, Nikto, SQLMap) over isolated execution services.
+- **Autonomous Penetration Testing**: Deploys a Red Team agent capable of intelligently chaining Kali Linux tooling (e.g., Nmap, Metasploit, SearchSploit, Nuclei, Nikto) over isolated execution services. The agent can asynchronously manage long-running background listeners (like Netcat).
 - **CVE Intelligence Pipeline**: Scheduled agents automatically fetch incoming High/Critical CVEs from the National Vulnerability Database (NVD), harvest Proof-of-Concept exploits across GitHub and ExploitDB, and correlate them against discovered topography.
 - **Real-Time Blue Team Monitoring**: Communicates with the Wazuh SIEM REST API to correlate live telemetry and logs, intelligently classifying alerts and proposing Custom Detection Rules.
 - **Human-in-the-Loop Governance**: Integrates a robust approval queue that pauses critical or destructive agent activity sequences until they receive explicit authorization from security engineers.
 - **Immutable Distributed Auditing**: Employs PostgreSQL database constraints (Triggers and Hyper-tables) to construct a cryptographically stringent, unalterable log of all agent tool utilization.
-- **Real-Time SSE Feeds**: Server-Sent Events systematically broadcast live command outputs and agent communication matrices dynamically directly into the Next.js React Dashboard.
+- **Real-Time SSE Feeds**: Server-Sent Events systematically broadcast live command outputs and agent communication matrices dynamically directly into the Next.js React Dashboard, featuring structured TTY terminal parsing for offensive security proofs.
 
 ## 3. Architectural Overview
 Athenix operates via an explicitly segmented 5-layer technological stack to maintain security, resilience, and horizontal scaling.
@@ -114,13 +114,13 @@ The Core Brain architecture.
 
 ### `kali-service/`
 The Python FastAPI Execution Layer. 
-- Designed explicitly to run purely within an isolated Docker layer containing native Pentesting tools. Exposes REST commands securely via authenticated headers binding shell execution to Pexpect TTY sessions specifically for Metasploit consoles.
+- Designed explicitly to run purely within an isolated Docker layer containing native Pentesting tools. Exposes REST commands securely via authenticated headers, providing asynchronous background job execution capabilities (e.g. tracking reverse shell listeners), and orchestrates robust Pexpect TTY sessions capable of auto-healing Metasploit consoles and parsing complex interactive payloads.
 
 ### `db/` and `infra/`
 Contains architectural configurations.
 - `db/schema.sql`: Authoritative blueprint of relations and hyper-tables.
 - `infra/wazuh`: Specialized custom alerting XML files restricting anomalous activities to the target environments.
-- `infra/target-lab`: An encapsulated Docker stack launching explicitly vulnerable systems like DVWA solely attached to internal execution network configurations.
+- `infra/target-lab`: An encapsulated Docker stack launching explicitly vulnerable systems like DVWA, Apache servers natively configured for direct Path-Traversal Remote Code Executions, alongside patched Decoy targets, solely attached to internal execution network configurations.
 
 ## 8. Agent Configurations
 

@@ -395,8 +395,275 @@ function GenericScannerSection({
       )}
 
       {!campaignUI && rawOutput && !summary && (
-         <ResultBlock title="Raw Output" text={rawOutput} campaignUI={false} />
+        <ResultBlock title="Raw Output" text={rawOutput} campaignUI={false} />
       )}
+
+      {!campaignUI && <JsonDetails data={o} />}
+    </div>
+  )
+}
+
+function ConsoleOutputBlock({ output, maxHeight = 'max-h-96' }: { output: string; maxHeight?: string }) {
+  return (
+    <pre
+      className={cn(
+        'overflow-auto whitespace-pre-wrap rounded-xl border border-zinc-700/60 bg-zinc-900 p-4',
+        'font-mono text-[11px] leading-relaxed text-green-300 shadow-inner',
+        maxHeight
+      )}
+    >
+      {output}
+    </pre>
+  )
+}
+
+function MsfExploitSection({
+  o,
+  inp,
+  campaignUI,
+}: {
+  o: Record<string, unknown>
+  inp: Record<string, unknown>
+  campaignUI: boolean
+}) {
+  const sessionOpened = o.sessionOpened === true
+  const activeSessionIds = Array.isArray(o.activeSessionIds) ? (o.activeSessionIds as string[]) : []
+  const proof = typeof o.proof === 'string' && o.proof.length > 0 ? o.proof : null
+  const output = typeof o.output === 'string' ? o.output : null
+  const module = typeof inp.module === 'string' ? inp.module : null
+  const target = typeof inp.target === 'string' ? inp.target : null
+  const port = inp.port != null ? String(inp.port) : null
+  const payload = typeof inp.payload === 'string' ? inp.payload : null
+
+  return (
+    <div className="space-y-4">
+      {/* Status banner */}
+      <div
+        className={cn(
+          'flex items-center gap-3 rounded-xl border px-4 py-3',
+          sessionOpened
+            ? 'border-red-300 bg-red-50 text-red-900'
+            : 'border-zinc-200 bg-zinc-50 text-zinc-700'
+        )}
+      >
+        <span className="text-lg">{sessionOpened ? '🔓' : '🔒'}</span>
+        <div>
+          <p className="text-sm font-semibold">
+            {sessionOpened ? 'Session Opened — Exploitation Successful' : 'No Session Opened'}
+          </p>
+          {activeSessionIds.length > 0 && (
+            <p className="mt-0.5 text-xs opacity-80">
+              Active session IDs: {activeSessionIds.join(', ')}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Module / target info */}
+      {(module || target) && (
+        <div className="flex flex-wrap gap-2">
+          {module && (
+            <span className="rounded-full border border-violet-200 bg-violet-50 px-2.5 py-0.5 font-mono text-[11px] text-violet-800">
+              {module}
+            </span>
+          )}
+          {target && (
+            <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2.5 py-0.5 font-mono text-[11px] text-zinc-700">
+              {target}{port ? `:${port}` : ''}
+            </span>
+          )}
+          {payload && (
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 font-mono text-[11px] text-amber-800">
+              {payload}
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Proof of compromise */}
+      {proof && (
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-red-700 mb-2">Proof of Compromise</p>
+          <ConsoleOutputBlock output={proof} maxHeight="max-h-48" />
+        </div>
+      )}
+
+      {/* Full MSF console output */}
+      {output && (
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500 mb-2">Console Output</p>
+          <ConsoleOutputBlock output={output} />
+        </div>
+      )}
+
+      {!campaignUI && <JsonDetails data={o} />}
+    </div>
+  )
+}
+
+function MsfCommandSection({
+  o,
+  inp,
+  campaignUI,
+}: {
+  o: Record<string, unknown>
+  inp: Record<string, unknown>
+  campaignUI: boolean
+}) {
+  const output = typeof o.output === 'string' ? o.output : null
+  const success = o.success === true
+  const error = typeof o.error === 'string' ? o.error : null
+  const command = typeof inp.command === 'string' ? inp.command : typeof inp.query === 'string' ? `search ${inp.query}` : null
+
+  return (
+    <div className="space-y-3">
+      {/* Command + status */}
+      <div className="flex flex-wrap items-center gap-2">
+        {command && (
+          <code className="rounded-lg border border-zinc-700/60 bg-zinc-900 px-3 py-1 font-mono text-[11px] text-green-300">
+            msf6 &gt; {command}
+          </code>
+        )}
+        <span
+          className={cn(
+            'rounded-full px-2 py-0.5 text-[10px] font-semibold',
+            success
+              ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+              : 'border border-red-200 bg-red-50 text-red-800'
+          )}
+        >
+          {success ? 'OK' : 'FAILED'}
+        </span>
+      </div>
+
+      {error && !success && (
+        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+          {error}
+        </p>
+      )}
+
+      {output ? <ConsoleOutputBlock output={output} /> : (!success && !error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800 opacity-80 italic">
+          No output received from msfconsole.
+        </div>
+      ))}
+
+      {!campaignUI && <JsonDetails data={o} />}
+    </div>
+  )
+}
+
+function CommandOutputSection({
+  o,
+  inp,
+  campaignUI,
+}: {
+  o: Record<string, unknown>
+  inp: Record<string, unknown>
+  campaignUI: boolean
+}) {
+  const stdout = typeof o.stdout === 'string' ? o.stdout : null
+  const stderr = typeof o.stderr === 'string' ? o.stderr : null
+  const returncode = typeof o.returncode === 'number' ? o.returncode : null
+  const command = typeof inp.command === 'string' ? inp.command : null
+
+  return (
+    <div className="space-y-3">
+      {/* Command + exit code */}
+      <div className="flex flex-wrap items-center gap-2">
+        {command && (
+          <code className="rounded-lg border border-zinc-700/60 bg-zinc-900 px-3 py-1 font-mono text-[11px] text-green-300">
+            $ {command}
+          </code>
+        )}
+        {returncode !== null && (
+          <span
+            className={cn(
+              'rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide',
+              returncode === 0
+                ? 'border border-emerald-200 bg-emerald-50 text-emerald-800'
+                : 'border border-red-200 bg-red-50 text-red-800'
+            )}
+          >
+            EXIT {returncode}
+          </span>
+        )}
+      </div>
+
+      {stdout && (
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500 mb-2">stdout</p>
+          <ConsoleOutputBlock output={stdout} />
+        </div>
+      )}
+
+      {stderr && stderr.length > 0 && (
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-red-500 mb-2">stderr</p>
+          <pre
+            className={cn(
+              'max-h-48 overflow-auto whitespace-pre-wrap rounded-xl border border-red-300/60 bg-red-950 p-4',
+              'font-mono text-[11px] leading-relaxed text-red-300'
+            )}
+          >
+            {stderr}
+          </pre>
+        </div>
+      )}
+
+      {!campaignUI && <JsonDetails data={o} />}
+    </div>
+  )
+}
+
+function SearchsploitSection({ o, campaignUI }: { o: Record<string, unknown>; campaignUI: boolean }) {
+  const count = typeof o.count === 'number' ? o.count : 0
+  const output = o.output
+  const isArray = Array.isArray(output)
+
+  return (
+    <div className="space-y-4">
+      {!campaignUI && (
+        <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500">SearchSploit Results</p>
+      )}
+      
+      {isArray && output.length > 0 ? (
+        <div className="overflow-hidden rounded-xl border border-violet-200 bg-white shadow-sm">
+          <div className="border-b border-violet-100 bg-violet-50 px-3 py-2">
+            <p className="text-[11px] font-medium text-violet-800">
+              Found {count} matching exploit(s)
+            </p>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-[11px]">
+              <thead>
+                <tr className="border-b border-zinc-100 text-[10px] font-semibold uppercase tracking-wide text-zinc-500">
+                  <th className="px-3 py-2">Title</th>
+                  <th className="px-3 py-2">Type</th>
+                  <th className="px-3 py-2">Path</th>
+                </tr>
+              </thead>
+              <tbody>
+                {(output as any[]).map((ex, i) => (
+                  <tr key={i} className="border-b border-zinc-50 last:border-0 hover:bg-zinc-50/50">
+                    <td className="px-3 py-2 font-medium text-zinc-900">{ex.title || '—'}</td>
+                    <td className="px-3 py-2 text-zinc-600 capitalize">{ex.type || '—'}</td>
+                    <td className="px-3 py-2 font-mono text-[10px] text-zinc-500 max-w-[200px] truncate" title={ex.path}>
+                      {ex.path || '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : isArray && output.length === 0 ? (
+        <div className="rounded-xl border border-zinc-200/80 bg-zinc-50/50 p-3 text-xs text-zinc-600">
+          No exploits found matching this query.
+        </div>
+      ) : typeof output === 'string' ? (
+        <ConsoleOutputBlock output={output} />
+      ) : null}
 
       {!campaignUI && <JsonDetails data={o} />}
     </div>
@@ -436,6 +703,23 @@ export function AuditOutputCell({
     )
   }
 
+  // ── Metasploit & command tools ──
+  if (toolName === 'run_exploit') {
+    return <MsfExploitSection o={o} inp={inp} campaignUI={campaignUI} />
+  }
+
+  if (toolName === 'run_msf_command' || toolName === 'msf_search') {
+    return <MsfCommandSection o={o} inp={inp} campaignUI={campaignUI} />
+  }
+
+  if (toolName === 'run_command') {
+    return <CommandOutputSection o={o} inp={inp} campaignUI={campaignUI} />
+  }
+
+  if (toolName === 'searchsploit') {
+    return <SearchsploitSection o={o} campaignUI={campaignUI} />
+  }
+
   if (toolName === 'nmap_scan') {
     return <NmapSection o={o} campaignUI={campaignUI} />
   }
@@ -457,9 +741,9 @@ export function AuditOutputCell({
   }
 
   if (
-    typeof o.summary === 'string' || 
-    Array.isArray(o.keyFindings) || 
-    Array.isArray(o.discoveries) || 
+    typeof o.summary === 'string' ||
+    Array.isArray(o.keyFindings) ||
+    Array.isArray(o.discoveries) ||
     typeof o.injectable === 'boolean' ||
     typeof o.textOverview === 'string'
   ) {

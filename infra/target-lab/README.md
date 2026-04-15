@@ -7,7 +7,8 @@ Vulnerable targets for ARTEMIS demo and testing.
 | Host | IP | Description |
 |---|---|---|
 | DVWA | 172.30.0.11 | Damn Vulnerable Web Application |
-| Vuln Apache | 172.30.0.12 | Apache httpd 2.4.49 (CVE-2021-41773) |
+| Vuln Apache | 172.30.0.12 | Apache httpd 2.4.49 configured with CGI natively enabled to allow Remote Code Execution (RCE) via CVE-2021-41773 |
+| Secure Apache | 172.30.0.13 | Apache httpd 2.4.58 acting as a fully patched secure decoy target |
 
 ## Usage
 
