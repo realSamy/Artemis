@@ -5,8 +5,11 @@ import { Providers } from '@/components/providers'
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'ARTEMIS — Security Operations',
+  title: 'Artemis - Dashboard',
   description: 'Security operations console for campaigns, findings, and intelligence.',
+  icons: {
+    icon: '/favicon.png',
+  },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
