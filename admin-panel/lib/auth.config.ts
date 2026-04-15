@@ -27,7 +27,7 @@ export const authConfig = {
       }
 
       if (pathname.startsWith('/api/')) {
-        if (pathname.startsWith('/api/auth') || pathname.startsWith('/api/setup')) {
+        if (pathname.startsWith('/api/auth') || pathname.startsWith('/api/setup') || pathname.startsWith('/api/alerts-webhook')) {
           return true
         }
         if (!auth?.user) {

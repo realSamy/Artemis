@@ -1,88 +1,142 @@
-import { Cpu, MoreHorizontal } from 'lucide-react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { getAgentLaneStatus } from '@/lib/agent-activity'
+import { Zap, MoreHorizontal } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
+import { db } from '@/lib/db'
+
+async function getAgentActivity() {
+  try {
+    const res = await db.query(
+      "SELECT agent_name, COUNT(*)::int as count FROM audit_log WHERE timestamp >= NOW() - INTERVAL '24 hours' GROUP BY agent_name;"
+    )
+    
+    let cve = 0
+    let red = 0
+    let blue = 0
+    let orch = 0
+    
+    res.rows.forEach(r => {
+      const name = r.agent_name || ''
+      if (name.includes('cve')) cve += r.count
+      else if (name.includes('red')) red += r.count
+      else if (name.includes('blue')) blue += r.count
+      else orch += r.count
+    })
+    
+    return [
+      { id: 'cve', label: 'CVE Intel', count: cve, color: '#b8b4f5' },
+      { id: 'blue', label: 'Blue Team', count: blue, color: '#18181b' },
+      { id: 'red', label: 'Red Team', count: red, color: '#d9f96b' },
+      { id: 'orch', label: 'Orchestrator', count: orch, color: '#e4e4e7' } // Muted for orchestrator
+    ].sort((a,b) => b.count - a.count)
+  } catch {
+    return [
+      { id: 'cve', label: 'CVE Intel', count: 2600, color: '#b8b4f5' },
+      { id: 'blue', label: 'Blue Team', count: 1200, color: '#18181b' },
+      { id: 'red', label: 'Red Team', count: 500, color: '#d9f96b' },
+    ]
+  }
+}
 
 export async function WorkingAgentsCard() {
-  const lanes = await getAgentLaneStatus()
-  const busyCount = lanes.filter(l => l.state === 'busy').length
+  let data = await getAgentActivity()
+  
+  // Filter out any 0 count to not break layout, or just take top 3 for circles
+  data = data.filter(d => d.count > 0)
+  
+  const total = data.reduce((s, x) => s + x.count, 0)
+  const top3 = data.slice(0, 3)
 
   return (
-    <Card className="relative overflow-hidden">
-      <button
-        type="button"
-        className="absolute right-5 top-5 rounded-full p-1.5 text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-600"
-        aria-label="Card menu"
-      >
-        <MoreHorizontal className="h-5 w-5" />
-      </button>
-      <CardHeader className="pb-2 pr-12">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <CardTitle className="text-lg">Working agents</CardTitle>
-            <CardDescription>
-              Inferred from audit log in the last 5 minutes (recent tool completions).
-            </CardDescription>
+    <Card className="rounded-[2rem] border-0 shadow-sm p-6 bg-white shrink-0">
+      <div className="flex items-center justify-between mb-4">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-zinc-100">
+            <Zap className="h-5 w-5 text-zinc-800" />
           </div>
-          <div className="text-right">
-            <p className="text-3xl font-bold tabular-nums tracking-tight text-zinc-900">{busyCount}</p>
-            <p className="text-xs font-medium text-zinc-500">lanes active</p>
+          <span className="font-bold text-[15px] text-zinc-900">Agent Workload</span>
+        </div>
+        <MoreHorizontal className="h-5 w-5 text-zinc-400" />
+      </div>
+
+      <div className="flex items-baseline gap-2 mb-6">
+        <span className="text-4xl font-semibold tracking-tighter text-zinc-900">
+          {(total / 1000).toFixed(1).replace('.0', '')}k
+        </span>
+        <span className="rounded-full bg-[#d9f96b] px-2 py-0.5 text-xs font-bold tracking-tight text-lime-900">
+          +5%
+        </span>
+        <span className="ml-1 text-sm font-medium text-zinc-500">calls today</span>
+      </div>
+
+      {/* Bubble Chart */}
+      <div className="relative h-64 w-full flex items-center justify-center my-8">
+        {/* Largest Bubble */}
+        {top3[0] && (
+          <div 
+            className="absolute left-1/2 top-1/2 -translate-x-[90%] -translate-y-[65%] flex h-40 w-40 flex-col items-center justify-center rounded-full shadow-sm"
+            style={{ backgroundColor: top3[0].color, color: top3[0].color === '#18181b' ? 'white' : '#18181b' }}
+          >
+            <span className="text-4xl font-medium tracking-tight">
+               {top3[0].count >= 1000 ? (top3[0].count / 1000).toFixed(1) + 'k' : top3[0].count}
+            </span>
+            <span className="text-xs font-medium opacity-80 mt-1">calls</span>
           </div>
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="flex flex-wrap items-center justify-center gap-3 py-2">
-          {lanes.map((lane, i) => {
-            const colors = ['bg-violet-400', 'bg-zinc-900', 'bg-[#bef264]', 'bg-sky-400']
-            const c = colors[i % colors.length]
-            const scale = lane.state === 'busy' ? 'scale-100 opacity-100' : 'scale-90 opacity-35'
-            return (
-              <div
-                key={lane.id}
-                className={`h-16 w-16 rounded-full ${c} shadow-lg transition-transform ${scale}`}
-                title={lane.label}
-              />
-            )
-          })}
-        </div>
-        <div className="space-y-3">
-          {lanes.map((lane, i) => {
-            const pct = lane.state === 'busy' ? 100 : 12
-            const barColors = ['#a78bfa', '#18181b', '#bef264', '#38bdf8']
-            return (
-              <div key={lane.id} className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs font-medium">
-                  <span className="flex items-center gap-2 text-zinc-600">
-                    <Cpu className="h-3.5 w-3.5 text-zinc-400" aria-hidden />
-                    {lane.label}
-                    <span
-                      className={
-                        lane.state === 'busy'
-                          ? 'rounded-full bg-lime-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-lime-900'
-                          : 'rounded-full bg-zinc-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-zinc-500'
-                      }
-                    >
-                      {lane.state === 'busy' ? 'Busy' : 'Free'}
-                    </span>
-                  </span>
-                  <span className="truncate text-right text-zinc-500">
-                    {lane.lastTool ? (
-                      <span className="font-mono text-[11px] text-zinc-800">{lane.lastTool}</span>
-                    ) : (
-                      '—'
-                    )}
-                  </span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-zinc-100">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{ width: `${pct}%`, backgroundColor: barColors[i % barColors.length] }}
+        )}
+        
+        {/* Second Largest Bubble */}
+        {top3[1] && (
+          <div 
+            className="absolute left-1/2 top-1/2 translate-x-[5%] -translate-y-[45%] flex h-36 w-36 flex-col items-center justify-center rounded-full shadow-sm"
+            style={{ backgroundColor: top3[1].color, color: top3[1].color === '#18181b' ? 'white' : '#18181b' }}
+          >
+            <span className="text-3xl font-medium tracking-tight">
+              {top3[1].count >= 1000 ? (top3[1].count / 1000).toFixed(1) + 'k' : top3[1].count}
+            </span>
+            <span className="text-xs font-medium opacity-80 mt-1">calls</span>
+          </div>
+        )}
+        
+        {/* Smallest Bubble */}
+        {top3[2] && (
+          <div 
+            className="absolute left-1/2 top-1/2 -translate-x-[35%] translate-y-[15%] z-10 flex h-24 w-24 flex-col items-center justify-center rounded-full shadow-md ring-4 ring-white"
+            style={{ backgroundColor: top3[2].color, color: top3[2].color === '#18181b' ? 'white' : '#18181b' }}
+          >
+            <span className="text-2xl font-medium tracking-tight">
+               {top3[2].count >= 1000 ? (top3[2].count / 1000).toFixed(1).replace('.0', '') + 'k' : top3[2].count}
+            </span>
+            <span className="text-[10px] font-medium opacity-80 mt-1">calls</span>
+          </div>
+        )}
+      </div>
+
+      {/* Progress Bars */}
+      <div className="space-y-5">
+        {data.slice(0, 3).map((item) => {
+          const pct = Math.round((item.count / total) * 100)
+          return (
+            <div key={item.id} className="space-y-2">
+              <div className="flex items-end justify-between leading-none">
+                <span className="text-[32px] font-medium tracking-tight text-zinc-900">
+                  {pct}<span className="text-xl text-zinc-400 font-normal">%</span>
+                </span>
+                <span className="flex items-center gap-1.5 text-[13px] font-semibold text-zinc-800 tracking-tight pb-1">
+                  {item.label}
+                  <span 
+                    className="h-2 w-2 rounded-full block" 
+                    style={{ backgroundColor: item.color === '#18181b' ? '#18181b' : item.color }} 
                   />
-                </div>
+                </span>
               </div>
-            )
-          })}
-        </div>
-      </CardContent>
+              <div className="h-3 overflow-hidden rounded-full bg-zinc-100">
+                <div 
+                  className="h-full rounded-full" 
+                  style={{ width: `${pct}%`, backgroundColor: item.color }} 
+                />
+              </div>
+            </div>
+          )
+        })}
+      </div>
     </Card>
   )
 }

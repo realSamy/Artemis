@@ -8,6 +8,7 @@ import {
   Swords,
   AlertTriangle,
   ShieldAlert,
+  Database,
   CheckSquare,
   Network,
   ClipboardList,
@@ -26,11 +27,11 @@ const NAV_ITEMS: {
   icon: typeof BarChart2
   badgeKey?: keyof NavBadges
 }[] = [
-  { href: '/dashboard', label: 'Dashboard', icon: BarChart2, badgeKey: 'openIncidents' },
+  { href: '/dashboard', label: 'Dashboard', icon: BarChart2 },
   { href: '/campaigns', label: 'Campaigns', icon: Swords },
   { href: '/alerts', label: 'Alerts', icon: AlertTriangle },
-  { href: '/siem', label: 'Wazuh SIEM', icon: Monitor },
-  { href: '/cve', label: 'CVE Intel', icon: ShieldAlert },
+  { href: '/incidents', label: 'Incidents', icon: ShieldAlert, badgeKey: 'openIncidents' },
+  { href: '/cve', label: 'CVE Intel', icon: Database },
   { href: '/approvals', label: 'Approvals', icon: CheckSquare, badgeKey: 'pendingApprovals' },
   { href: '/topology', label: 'Topology', icon: Network },
   { href: '/audit', label: 'Audit log', icon: ClipboardList },

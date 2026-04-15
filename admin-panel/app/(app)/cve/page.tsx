@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { db } from '@/lib/db'
 import { SeverityBadge } from '@/components/severity-badge'
 import { AppPageHeader } from '@/components/app-page-header'

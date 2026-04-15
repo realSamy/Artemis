@@ -89,13 +89,15 @@ export function ClientAuditList({ initialRows }: { initialRows: Record<string, u
                   </div>
                 </div>
               </CardHeader>
-              <CardContent className="grid gap-5 p-5 lg:grid-cols-2 lg:gap-6">
-                <div className="space-y-2">
-                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">
-                    What was requested
-                  </p>
-                  <AuditInputSummary toolName={toolName} input={log.input as Record<string, unknown>} />
-                </div>
+              <CardContent className={`grid gap-5 p-5 ${toolName !== 'close_campaign' ? 'lg:grid-cols-2 lg:gap-6' : ''}`}>
+                {toolName !== 'close_campaign' && (
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+                      What was requested
+                    </p>
+                    <AuditInputSummary toolName={toolName} input={log.input as Record<string, unknown>} />
+                  </div>
+                )}
                 <div className="space-y-2">
                   <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">Output</p>
                   <AuditOutputCell

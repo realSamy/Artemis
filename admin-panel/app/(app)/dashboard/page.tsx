@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import Link from 'next/link'
 import type { LucideIcon } from 'lucide-react'
 import { db } from '@/lib/db'
@@ -14,17 +16,19 @@ import { Swords, Crosshair, Flame, ShieldAlert, MoreHorizontal } from 'lucide-re
 
 async function getStats() {
   try {
-    const [campaigns, findings, incidents, cveQueue] = await Promise.all([
+    const [campaigns, findings, incidents, cveQueue, auditStats] = await Promise.all([
       db.query("SELECT status, COUNT(*)::int as count FROM campaigns GROUP BY status"),
       db.query("SELECT severity, COUNT(*)::int as count FROM findings GROUP BY severity"),
       db.query("SELECT status, COUNT(*)::int as count FROM incidents GROUP BY status"),
       db.query("SELECT status, COUNT(*)::int as count FROM cve_queue GROUP BY status"),
+      db.query("SELECT time_bucket('1 hour', timestamp) AS bucket, COUNT(*)::int as count FROM audit_log WHERE timestamp >= NOW() - INTERVAL '24 hours' GROUP BY bucket ORDER BY bucket ASC")
     ])
     return {
       campaigns: campaigns.rows,
       findings: findings.rows,
       incidents: incidents.rows,
       cveQueue: cveQueue.rows,
+      auditStats: auditStats.rows,
     }
   } catch {
     return {
@@ -36,6 +40,7 @@ async function getStats() {
       ],
       incidents: [],
       cveQueue: [],
+      auditStats: [],
     }
   }
 }
@@ -56,10 +61,23 @@ export default async function DashboardPage() {
     value: f.count,
   }))
 
-  const mockTimeline = Array.from({ length: 24 }, (_, i) => ({
-    hour: `${i}:00`,
-    alerts: Math.floor(Math.sin(i * 0.4) * 8 + 12 + (i % 5)),
-  }))
+  const mockTimeline = Array.from({ length: 24 }, (_, i) => {
+    const d = new Date()
+    d.setHours(d.getHours() - (23 - i))
+    d.setMinutes(0, 0, 0)
+    return {
+      hour: `${d.getHours()}:00`,
+      value: 0,
+      timestamp: d.getTime()
+    }
+  })
+
+  // Fill in active counts
+  stats.auditStats.forEach((stat: { bucket: Date, count: number }) => {
+    const statTime = new Date(stat.bucket).getTime()
+    const match = mockTimeline.find(m => Math.abs(m.timestamp - statTime) < 1000 * 60 * 60)
+    if (match) match.value = stat.count
+  })
 
   const activeCampaigns = stats.campaigns
     .filter((c: { status: string }) => c.status === 'running')
@@ -87,15 +105,11 @@ export default async function DashboardPage() {
     pct: Math.round((100 * d.value) / totalSev),
   }))
 
-  const activityData = Array.from({ length: 10 }, (_, i) => {
-    const chunk = mockTimeline.slice(i * 2, i * 2 + 2)
-    const value = chunk.reduce((s, x) => s + x.alerts, 0)
-    return {
-      label: `W${i + 1}`,
-      value,
-      highlight: i >= 7,
-    }
-  })
+  const activityData = mockTimeline.slice(-10).map((m, i) => ({
+    label: `${m.hour}`,
+    value: m.value,
+    highlight: i >= 7,
+  }))
 
   const userName = session?.user?.name ?? 'Operator'
   const userEmail = session?.user?.email ?? 'Signed in'
@@ -133,7 +147,7 @@ export default async function DashboardPage() {
               </div>
               <div className="text-right">
                 <p className="text-3xl font-bold tabular-nums tracking-tight text-zinc-900">{totalFindings}</p>
-                <p className="text-xs font-medium text-zinc-500">total findings</p>
+                <p className="text-xs font-medium text-zinc-500">Total Findings</p>
                 {criticalCount > 0 && (
                   <span className="mt-2 inline-flex items-center rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 ring-1 ring-red-200">
                     {criticalCount} critical
@@ -203,8 +217,8 @@ export default async function DashboardPage() {
             </button>
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-4 pb-2">
               <div>
-                <CardTitle className="text-lg">Alert activity</CardTitle>
-                <CardDescription>Sample throughput by window (demo series)</CardDescription>
+                <CardTitle className="text-lg">Agent Activity</CardTitle>
+                <CardDescription>Audit events per hour (24h)</CardDescription>
               </div>
               <Button variant="secondary" size="sm" className="rounded-full" type="button">
                 This week

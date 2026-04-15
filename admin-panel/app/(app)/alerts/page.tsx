@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { db } from '@/lib/db'
 import { AlertConsole } from '@/components/alert-console'
 import { AppPageHeader } from '@/components/app-page-header'

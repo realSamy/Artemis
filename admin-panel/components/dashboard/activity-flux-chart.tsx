@@ -33,7 +33,7 @@ function ActivityTooltip({
     <div className="rounded-xl border border-zinc-200 bg-white px-3.5 py-2.5 text-sm shadow-lg shadow-zinc-900/10">
       <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Window</p>
       <p className="mt-0.5 text-base font-bold tabular-nums text-zinc-900">{label != null ? String(label) : '—'}</p>
-      <p className="mt-2 border-t border-zinc-100 pt-2 text-xs font-medium text-zinc-500">Alerts</p>
+      <p className="mt-2 border-t border-zinc-100 pt-2 text-xs font-medium text-zinc-500">Events</p>
       <p className="text-lg font-bold tabular-nums text-zinc-900">{Number.isFinite(value) ? value : '—'}</p>
     </div>
   )

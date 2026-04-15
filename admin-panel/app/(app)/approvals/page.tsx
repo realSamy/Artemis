@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic'
+
 import { db } from '@/lib/db'
 import { ApprovalCard } from '@/components/approval-card'
 import { AppPageHeader, AppSectionLabel } from '@/components/app-page-header'
