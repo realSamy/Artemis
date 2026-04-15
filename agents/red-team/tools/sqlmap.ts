@@ -15,7 +15,7 @@ export const sqlmapScanTool = new FunctionTool({
     risk: z.number().optional().describe('Risk level 1-3 (default 1)'),
     technique: z.string().optional().describe("SQLi techniques to test e.g. 'BEUSTQ'"),
     extraFlags: z.string().optional().describe('Additional sqlmap flags'),
-    campaignId: z.string().optional().describe('Current campaign ID'),
+    campaignId: z.string().optional().describe('Campaign UUID from your task prompt. Copy it exactly — never invent one.'),
   }),
   execute: async ({ url, level, risk, technique, extraFlags, campaignId }) => {
     const start = Date.now()

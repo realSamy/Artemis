@@ -10,12 +10,18 @@ _BASE_ALLOWED = {
     "nuclei", "openvas-start",
     # Exploitation
     "msfconsole", "msfvenom", "searchsploit",
-    # Web attacks
-    "sqlmap", "wpscan",
+    # Web attacks & fingerprinting
+    "sqlmap", "wpscan", "dalfox", "whatweb",
     # Password attacks
     "hydra", "medusa", "john", "hashcat",
     # Enumeration
     "enum4linux", "nbtscan", "smbclient", "rpcclient", "ldapsearch",
+    # Active Directory (impacket)
+    "impacket-GetUserSPNs", "impacket-GetNPUsers", "impacket-GetADUsers",
+    "impacket-ldapdomaindump", "impacket-wmiexec", "impacket-smbexec",
+    "impacket-ntlmrelayx", "responder",
+    # Redis
+    "redis-cli",
     "snmpwalk", "snmpcheck", "snmpget", "snmpbulkwalk",
     "dnsrecon", "fierce",
     # SSL / TLS
@@ -47,10 +53,19 @@ HIGH_RISK_COMMANDS = {
     "msfconsole",
     "msfvenom",
     "sqlmap",
+    "dalfox",
     "hydra",
     "medusa",
+    "john",
+    "hashcat",
     "impacket-psexec",
     "impacket-secretsdump",
+    "impacket-wmiexec",
+    "impacket-smbexec",
+    "impacket-ntlmrelayx",
+    "impacket-GetUserSPNs",
+    "impacket-GetNPUsers",
+    "responder",
     "netexec",
     "crackmapexec",
 }

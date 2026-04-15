@@ -27,6 +27,22 @@ const TOOL_LABEL_OVERRIDES: Record<string, string> = {
   nuclei_scan: 'Nuclei',
   nikto_scan: 'Nikto',
   searchsploit: 'SearchSploit',
+  // Web application attacks
+  web_tech_detect: 'Tech Detection',
+  lfi_test: 'LFI Test',
+  xss_scan: 'XSS Scan',
+  auth_test: 'Auth Bypass Test',
+  cors_test: 'CORS Test',
+  ssrf_test: 'SSRF Test',
+  // Active Directory
+  ad_enum: 'AD Enumeration',
+  kerberoast: 'Kerberoasting',
+  asreproast: 'AS-REP Roast',
+  pass_the_hash: 'Pass-the-Hash',
+  password_crack: 'Password Crack',
+  // Post-exploitation
+  privesc_enum: 'PrivEsc Enum',
+  cred_harvest: 'Cred Harvest',
   // Command execution
   run_command: 'Shell Command',
   start_listener: 'Start Listener',
@@ -34,8 +50,10 @@ const TOOL_LABEL_OVERRIDES: Record<string, string> = {
   kill_listener: 'Kill Listener',
   get_local_ip: 'Local IP',
   // CVE Intel
+  fetch_recent_cves: 'Fetch Recent CVEs',
   search_exploitdb: 'Exploit-DB Search',
   search_github_poc: 'GitHub PoC Search',
+  assess_applicability: 'Assess Applicability',
   // Blue Team
   suggest_detection_rule: 'Detection Rule',
   get_wazuh_alerts: 'Wazuh Alerts',

@@ -1,6 +1,12 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import {
+  AlertTriangle, CheckCircle2, ShieldAlert, ShieldCheck, Shield,
+  Lock, LockOpen, Key, ChevronRight, Server, Globe, Code2, Layers,
+  TrendingUp, ScanLine, Lightbulb, ArrowRight, Users, Hash,
+  FileSearch, Crosshair,
+} from 'lucide-react'
 import { AgentMarkdown } from '@/components/agent-markdown'
 import { SeverityBadge } from '@/components/severity-badge'
 import { cn } from '@/lib/utils'
@@ -446,7 +452,7 @@ function MsfExploitSection({
             : 'border-zinc-200 bg-zinc-50 text-zinc-700'
         )}
       >
-        <span className="text-lg">{sessionOpened ? '🔓' : '🔒'}</span>
+        {sessionOpened ? <LockOpen className="h-4 w-4 shrink-0" /> : <Lock className="h-4 w-4 shrink-0" />}
         <div>
           <p className="text-sm font-semibold">
             {sessionOpened ? 'Session Opened — Exploitation Successful' : 'No Session Opened'}
@@ -670,6 +676,501 @@ function SearchsploitSection({ o, campaignUI }: { o: Record<string, unknown>; ca
   )
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// Web Tech Detection
+// ─────────────────────────────────────────────────────────────────────────────
+
+type TechBadgeProps = { icon: ReactNode; label: string; value: string; color: 'blue' | 'violet' | 'amber' | 'zinc' | 'orange' | 'green' | 'red' }
+function TechBadge({ icon, label, value, color }: TechBadgeProps) {
+  const colors = {
+    blue:   'border-blue-200   bg-blue-50   text-blue-800',
+    violet: 'border-violet-200 bg-violet-50 text-violet-800',
+    amber:  'border-amber-200  bg-amber-50  text-amber-800',
+    zinc:   'border-zinc-200   bg-zinc-50   text-zinc-700',
+    orange: 'border-orange-200 bg-orange-50 text-orange-800',
+    green:  'border-green-200  bg-green-50  text-green-800',
+    red:    'border-red-200    bg-red-50    text-red-800',
+  }
+  return (
+    <div className={cn('flex items-center gap-2 rounded-lg border px-3 py-2', colors[color])}>
+      <span className="shrink-0 opacity-70">{icon}</span>
+      <div className="min-w-0">
+        <p className="text-[9px] font-bold uppercase tracking-widest opacity-60">{label}</p>
+        <p className="text-xs font-semibold truncate">{value}</p>
+      </div>
+    </div>
+  )
+}
+
+function WebTechSection({ o, campaignUI }: { o: Record<string, unknown>; campaignUI: boolean }) {
+  const stack = o.techStack as Record<string, unknown> | undefined
+  const recs = Array.isArray(o.recommendations) ? (o.recommendations as string[]) : []
+  const url = typeof o.url === 'string' ? o.url : null
+  const wafDetected = !!stack?.waf
+  const tlsStr = stack?.tlsVersion ? String(stack.tlsVersion) : ''
+  const tlsDeprecated = tlsStr.includes('deprecated') || tlsStr.includes('1.0') || tlsStr.includes('1.1')
+
+  return (
+    <div className="space-y-4">
+      {/* Header */}
+      <div className="flex items-center gap-2.5 rounded-xl border border-blue-200 bg-blue-50/50 px-4 py-3">
+        <ScanLine className="h-4 w-4 text-blue-600 shrink-0" />
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-blue-900">Technology Fingerprint</p>
+          {url && <p className="font-mono text-[10px] text-blue-600 truncate mt-0.5">{url}</p>}
+        </div>
+        {wafDetected && (
+          <span className="ml-auto flex items-center gap-1 rounded-full border border-orange-300 bg-orange-100 px-2.5 py-0.5 text-[10px] font-bold text-orange-800 shrink-0">
+            <Shield className="h-3 w-3" /> WAF
+          </span>
+        )}
+      </div>
+
+      {/* Tech stack grid */}
+      {stack && (
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {!!stack.cms      && <TechBadge icon={<Globe   className="h-3.5 w-3.5" />} label="CMS"       value={String(stack.cms)}       color="blue"   />}
+          {!!stack.framework && <TechBadge icon={<Layers  className="h-3.5 w-3.5" />} label="Framework" value={String(stack.framework)}  color="violet" />}
+          {!!stack.language  && <TechBadge icon={<Code2   className="h-3.5 w-3.5" />} label="Language"  value={String(stack.language).toUpperCase()} color="amber" />}
+          {!!stack.server    && <TechBadge icon={<Server  className="h-3.5 w-3.5" />} label="Server"    value={String(stack.server)}     color="zinc"   />}
+          {!!stack.waf       && <TechBadge icon={<Shield  className="h-3.5 w-3.5" />} label="WAF"       value={String(stack.waf)}        color="orange" />}
+          {!!tlsStr          && <TechBadge icon={tlsDeprecated ? <Lock className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />} label="TLS" value={tlsStr} color={tlsDeprecated ? 'red' : 'green'} />}
+        </div>
+      )}
+
+      {/* Recommendations */}
+      {recs.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Lightbulb className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-amber-800">Recommended Next Steps</p>
+          </div>
+          <ul className="space-y-2">
+            {recs.map((r, i) => (
+              <li key={i} className="flex items-start gap-2 text-xs text-amber-900">
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 mt-0.5 text-amber-500" />
+                <span className="leading-relaxed">{r}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {!campaignUI && <JsonDetails data={o} />}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Web Attack Results (LFI, XSS, Auth, CORS, SSRF)
+// ─────────────────────────────────────────────────────────────────────────────
+
+type WebAttackFinding = { payload?: string; evidence?: string; type?: string; param?: string; probe?: string; url?: string; severity?: string; test?: string; origin?: string; allowedOrigin?: string; allowCredentials?: boolean }
+
+function WebAttackSection({
+  toolName, o, campaignUI,
+}: {
+  toolName: string
+  o: Record<string, unknown>
+  campaignUI: boolean
+}) {
+  const vulnerable = o.vulnerable === true
+  const findings = Array.isArray(o.findings) ? (o.findings as WebAttackFinding[]) : []
+  const bypasses = Array.isArray(o.bypasses) ? (o.bypasses as WebAttackFinding[]) : findings
+  const hint = typeof o.hint === 'string' ? o.hint : null
+
+  const toolLabels: Record<string, { label: string; color: string }> = {
+    lfi_test: { label: 'LFI / Path Traversal', color: 'red' },
+    xss_scan: { label: 'XSS', color: 'orange' },
+    auth_test: { label: 'Authentication Bypass', color: 'red' },
+    cors_test: { label: 'CORS Misconfiguration', color: 'orange' },
+    ssrf_test: { label: 'SSRF', color: 'red' },
+  }
+  const meta = toolLabels[toolName] ?? { label: toolName, color: 'zinc' }
+  const isVulnColor = meta.color === 'red' ? 'border-red-300 bg-red-50 text-red-900' : 'border-orange-300 bg-orange-50 text-orange-900'
+  const safeColor = 'border-zinc-200 bg-zinc-50 text-zinc-600'
+
+  return (
+    <div className="space-y-4">
+      {/* Status banner */}
+      <div className={cn('flex items-center gap-3 rounded-xl border px-4 py-3', vulnerable ? isVulnColor : safeColor)}>
+        {vulnerable
+          ? <AlertTriangle className="h-4 w-4 shrink-0" />
+          : <CheckCircle2  className="h-4 w-4 shrink-0" />}
+        <p className="text-sm font-semibold">
+          {vulnerable ? `${meta.label} Vulnerability Found` : `No ${meta.label} Detected`}
+        </p>
+      </div>
+
+      {/* Findings list */}
+      {(bypasses.length > 0) && (
+        <div className="space-y-2">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-rose-700">Confirmed Findings</p>
+          {bypasses.map((f, i) => (
+            <div key={i} className="rounded-xl border border-rose-200 bg-rose-50/60 p-3 space-y-1.5">
+              {(f.test || f.type || f.probe) && (
+                <p className="font-mono text-xs font-semibold text-rose-900">{f.test ?? f.type ?? f.probe}</p>
+              )}
+              {f.payload && <p className="font-mono text-[10px] text-rose-700 break-all">{f.payload}</p>}
+              {f.severity && (
+                <span className="rounded-full border border-rose-300 bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-800">{f.severity.toUpperCase()}</span>
+              )}
+              {f.evidence && (
+                <pre className="max-h-24 overflow-auto rounded-lg border border-rose-200 bg-rose-100/50 p-2 text-[10px] text-rose-900 leading-relaxed whitespace-pre-wrap">
+                  {f.evidence.slice(0, 300)}
+                </pre>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {hint && (
+        <p className={cn('text-xs leading-relaxed rounded-xl border p-3', vulnerable ? 'border-amber-200 bg-amber-50 text-amber-900' : 'border-zinc-200 bg-zinc-50 text-zinc-600')}>
+          {hint}
+        </p>
+      )}
+
+      {!campaignUI && <JsonDetails data={o} />}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Active Directory Results
+// ─────────────────────────────────────────────────────────────────────────────
+
+function ADSection({ toolName, o, campaignUI }: { toolName: string; o: Record<string, unknown>; campaignUI: boolean }) {
+  const users = Array.isArray(o.users) ? (o.users as string[]) : []
+  const groups = Array.isArray(o.groups) ? (o.groups as string[]) : []
+  const spns = Array.isArray(o.spnsFound) ? (o.spnsFound as string[]) : []
+  const cracked = Array.isArray(o.cracked) ? (o.cracked as { hash: string; password: string }[]) : []
+  const hashesObtained = o.hashesObtained === true
+  const success = o.success === true || hashesObtained || cracked.length > 0
+  const vulnerableUsers = Array.isArray(o.vulnerableUsers) ? (o.vulnerableUsers as string[]) : []
+  const hint = typeof o.hint === 'string' ? o.hint : null
+  const rawOutput = typeof o.rawOutput === 'string' ? o.rawOutput : null
+
+  return (
+    <div className="space-y-4">
+      {/* Status */}
+      <div className={cn('flex items-center gap-3 rounded-xl border px-4 py-3', success ? 'border-red-300 bg-red-50 text-red-900' : 'border-zinc-200 bg-zinc-50 text-zinc-600')}>
+        {toolName === 'ad_enum'        && <Users    className="h-4 w-4 shrink-0" />}
+        {toolName === 'kerberoast'     && (success ? <LockOpen className="h-4 w-4 shrink-0" /> : <Lock className="h-4 w-4 shrink-0" />)}
+        {toolName === 'asreproast'     && (success ? <LockOpen className="h-4 w-4 shrink-0" /> : <Lock className="h-4 w-4 shrink-0" />)}
+        {toolName === 'pass_the_hash'  && (success ? <ShieldAlert className="h-4 w-4 shrink-0" /> : <ShieldCheck className="h-4 w-4 shrink-0" />)}
+        {toolName === 'password_crack' && (success ? <Key   className="h-4 w-4 shrink-0" /> : <Lock className="h-4 w-4 shrink-0" />)}
+        <div>
+          <p className="text-sm font-semibold">
+            {toolName === 'ad_enum' && `Found ${users.length} user(s), ${groups.length} group(s)`}
+            {toolName === 'kerberoast' && (hashesObtained ? `TGS Hashes Captured — ${spns.length} SPN(s)` : 'No kerberoastable accounts found')}
+            {toolName === 'asreproast' && (hashesObtained ? `AS-REP Hashes Captured — ${vulnerableUsers.length} vulnerable user(s)` : 'No vulnerable users found')}
+            {toolName === 'pass_the_hash' && (success ? 'Lateral Movement Successful' : 'Pass-the-Hash Failed')}
+            {toolName === 'password_crack' && (cracked.length > 0 ? `${cracked.length} Password(s) Cracked` : 'No passwords cracked')}
+          </p>
+        </div>
+      </div>
+
+      {/* Users found (ad_enum) */}
+      {users.length > 0 && (
+        <div className="rounded-xl border border-zinc-200 bg-white p-3">
+          <div className="flex items-center gap-1.5 mb-2">
+            <Users className="h-3 w-3 text-zinc-400" />
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500">Domain Users ({users.length})</p>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {users.slice(0, 30).map(u => <span key={u} className="rounded border border-zinc-200 bg-zinc-50 px-2 py-0.5 font-mono text-[10px] text-zinc-700">{u}</span>)}
+            {users.length > 30 && <span className="text-[10px] text-zinc-400 italic">+{users.length - 30} more</span>}
+          </div>
+        </div>
+      )}
+
+      {/* Cracked passwords */}
+      {cracked.length > 0 && (
+        <div className="rounded-xl border border-red-200 bg-red-50/50 p-3">
+          <div className="flex items-center gap-1.5 mb-2">
+            <Key className="h-3 w-3 text-red-600" />
+            <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-red-800">Cracked Credentials</p>
+          </div>
+          {cracked.map((c, i) => (
+            <div key={i} className="flex items-center gap-2 font-mono text-xs text-red-900 py-0.5">
+              <span className="font-semibold truncate max-w-[160px]">{c.hash}</span>
+              <ArrowRight className="h-3 w-3 text-red-500 shrink-0" />
+              <span className="font-bold">{c.password}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Hash file obtained */}
+      {hashesObtained && !!o.hashFile && (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+          <Hash className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+          <p className="text-xs text-amber-900">Hashes saved to: <code className="font-mono font-semibold">{String(o.hashFile)}</code></p>
+        </div>
+      )}
+
+      {!!hint && <p className="text-xs text-zinc-500 leading-relaxed">{hint}</p>}
+
+      {!campaignUI && !!rawOutput && <ConsoleOutputBlock output={rawOutput.slice(0, 3000)} />}
+      {!campaignUI && <JsonDetails data={o} />}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Post-Exploitation Results
+// ─────────────────────────────────────────────────────────────────────────────
+
+function PostExploitSection({ toolName, o, campaignUI }: { toolName: string; o: Record<string, unknown>; campaignUI: boolean }) {
+  type Finding = { category: string; finding: string; severity: string }
+  type Cred = { source: string; credential: string; type: string }
+  const findings = Array.isArray(o.findings) ? (o.findings as Finding[]) : []
+  const credentials = Array.isArray(o.credentials) ? (o.credentials as Cred[]) : []
+  const hint = typeof o.hint === 'string' ? o.hint : null
+  const hasHigh = findings.some(f => f.severity === 'high')
+
+  return (
+    <div className="space-y-4">
+      {toolName === 'privesc_enum' && (
+        <>
+          <div className={cn('flex items-center gap-3 rounded-xl border px-4 py-3', hasHigh ? 'border-red-300 bg-red-50 text-red-900' : 'border-zinc-200 bg-zinc-50 text-zinc-600')}>
+            {hasHigh ? <TrendingUp className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
+            <p className="text-sm font-semibold">
+              {hasHigh ? `${findings.filter(f => f.severity === 'high').length} High-Severity Escalation Path(s) Found` : `${findings.length} Finding(s) — No Critical PrivEsc`}
+            </p>
+          </div>
+          {findings.length > 0 && (
+            <div className="space-y-2">
+              {findings.filter(f => f.severity !== 'info').map((f, i) => (
+                <div key={i} className={cn('rounded-xl border p-3', f.severity === 'high' ? 'border-red-200 bg-red-50/60' : 'border-amber-200 bg-amber-50/60')}>
+                  <div className="flex items-center gap-2 mb-1.5">
+                    {f.severity === 'high'
+                      ? <Crosshair className="h-3 w-3 text-red-600 shrink-0" />
+                      : <AlertTriangle className="h-3 w-3 text-amber-600 shrink-0" />}
+                    <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase', f.severity === 'high' ? 'bg-red-100 text-red-800 border border-red-200' : 'bg-amber-100 text-amber-800 border border-amber-200')}>{f.severity}</span>
+                    <span className="text-[10px] text-zinc-500 uppercase tracking-wider">{f.category}</span>
+                  </div>
+                  <pre className="text-xs text-zinc-800 whitespace-pre-wrap leading-relaxed">{f.finding.slice(0, 400)}</pre>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {toolName === 'cred_harvest' && (
+        <>
+          <div className={cn('flex items-center gap-3 rounded-xl border px-4 py-3', credentials.length > 0 ? 'border-red-300 bg-red-50 text-red-900' : 'border-zinc-200 bg-zinc-50 text-zinc-600')}>
+            {credentials.length > 0 ? <Key className="h-4 w-4 shrink-0" /> : <Lock className="h-4 w-4 shrink-0" />}
+            <p className="text-sm font-semibold">
+              {credentials.length > 0 ? `${credentials.length} Credential(s) Harvested` : 'No Credentials Found'}
+            </p>
+          </div>
+          {credentials.length > 0 && (
+            <div className="space-y-2">
+              {credentials.map((c, i) => (
+                <div key={i} className="rounded-xl border border-red-200 bg-red-50/40 p-3">
+                  <div className="flex items-center gap-2 mb-1.5">
+                    <FileSearch className="h-3 w-3 text-zinc-400 shrink-0" />
+                    <span className="rounded border border-zinc-200 bg-zinc-100 px-2 py-0.5 text-[10px] font-mono text-zinc-700">{c.source}</span>
+                    <span className="rounded-full border border-zinc-200 bg-zinc-50 px-2 py-0.5 text-[10px] text-zinc-500 capitalize">{c.type}</span>
+                  </div>
+                  <pre className="text-xs font-mono text-red-900 whitespace-pre-wrap leading-relaxed break-all">{c.credential.slice(0, 200)}</pre>
+                </div>
+              ))}
+            </div>
+          )}
+        </>
+      )}
+
+      {hint && <p className="text-xs text-zinc-500 leading-relaxed">{hint}</p>}
+      {!campaignUI && <JsonDetails data={o} />}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CVE Intel — Fetch Recent CVEs
+// ─────────────────────────────────────────────────────────────────────────────
+
+type CveItem = { id: string; description: string; cvssScore: number; severity: string; publishedAt: string; affectedProducts: string[] }
+
+function CveListSection({ o, campaignUI }: { o: Record<string, unknown>; campaignUI: boolean }) {
+  const cves = Array.isArray(o.cves) ? (o.cves as CveItem[]) : []
+  const total = typeof o.total === 'number' ? o.total : cves.length
+
+  const severityStyle = (s: string) => {
+    if (s === 'critical') return 'border-red-300 bg-red-50 text-red-900'
+    if (s === 'high') return 'border-orange-300 bg-orange-50 text-orange-900'
+    return 'border-amber-200 bg-amber-50 text-amber-800'
+  }
+  const scoreBadge = (s: string) => {
+    if (s === 'critical') return 'bg-red-100 text-red-800 border border-red-300'
+    if (s === 'high') return 'bg-orange-100 text-orange-800 border border-orange-200'
+    return 'bg-amber-100 text-amber-800 border border-amber-200'
+  }
+
+  if (cves.length === 0) {
+    return (
+      <div className="rounded-xl border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-500">
+        No CVEs matched the filter criteria.
+      </div>
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center gap-2">
+        <span className="rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-bold text-blue-800">{total} CVE{total !== 1 ? 's' : ''} Found</span>
+        <span className="text-[11px] text-zinc-400">{cves.filter(c => c.severity === 'critical').length} critical · {cves.filter(c => c.severity === 'high').length} high</span>
+      </div>
+      <div className="space-y-2">
+        {cves.map(c => (
+          <div key={c.id} className={cn('rounded-xl border p-3 space-y-1.5', severityStyle(c.severity))}>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-mono text-xs font-bold">{c.id}</span>
+              <span className={cn('rounded-full px-2 py-0.5 text-[10px] font-bold uppercase', scoreBadge(c.severity))}>
+                {c.severity} {c.cvssScore.toFixed(1)}
+              </span>
+              <span className="text-[10px] text-zinc-400 ml-auto">{c.publishedAt ? new Date(c.publishedAt).toLocaleDateString() : ''}</span>
+            </div>
+            <p className="text-xs leading-relaxed line-clamp-3">{c.description}</p>
+            {c.affectedProducts.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {c.affectedProducts.slice(0, 4).map((p, i) => (
+                  <span key={i} className="rounded border border-zinc-200 bg-white/60 px-1.5 py-0.5 font-mono text-[9px] text-zinc-600">{p.split(':').slice(3, 6).join(' ') || p}</span>
+                ))}
+                {c.affectedProducts.length > 4 && <span className="text-[10px] text-zinc-400 italic">+{c.affectedProducts.length - 4} more</span>}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+      {!campaignUI && <JsonDetails data={o} />}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CVE Intel — GitHub PoC Search
+// ─────────────────────────────────────────────────────────────────────────────
+
+type PoCRepo = { name: string; url: string; stars: number; description: string; pushedAt: string }
+
+function GitHubPoCSection({ o, campaignUI }: { o: Record<string, unknown>; campaignUI: boolean }) {
+  const found = o.found === true
+  const repos = Array.isArray(o.repos) ? (o.repos as PoCRepo[]) : []
+
+  return (
+    <div className="space-y-3">
+      <div className={cn('flex items-center gap-3 rounded-xl border px-4 py-3', found ? 'border-red-300 bg-red-50 text-red-900' : 'border-zinc-200 bg-zinc-50 text-zinc-600')}>
+        {found ? <AlertTriangle className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
+        <p className="text-sm font-semibold">
+          {found ? `${repos.length} Public PoC Repo${repos.length !== 1 ? 's' : ''} Found` : 'No Public PoC Found on GitHub'}
+        </p>
+      </div>
+      {repos.map((r, i) => (
+        <div key={i} className="rounded-xl border border-zinc-200 bg-white p-3 space-y-1.5">
+          <div className="flex items-center gap-2 flex-wrap">
+            <span className="font-mono text-xs font-semibold text-zinc-800">{r.name}</span>
+            {r.stars > 0 && (
+              <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">★ {r.stars}</span>
+            )}
+            <span className="text-[10px] text-zinc-400 ml-auto">
+              {r.pushedAt ? `Updated ${new Date(r.pushedAt).toLocaleDateString()}` : ''}
+            </span>
+          </div>
+          {r.description && <p className="text-xs text-zinc-600 leading-relaxed">{r.description}</p>}
+          {r.url && (
+            <a href={r.url} target="_blank" rel="noopener noreferrer" className="inline-block font-mono text-[10px] text-blue-600 hover:underline break-all">{r.url}</a>
+          )}
+        </div>
+      ))}
+      {!campaignUI && <JsonDetails data={o} />}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CVE Intel — Exploit-DB Search
+// ─────────────────────────────────────────────────────────────────────────────
+
+type ExploitEntry = { id: string; url: string; description: string; source: string; date: string }
+
+function ExploitDBSection({ o, campaignUI }: { o: Record<string, unknown>; campaignUI: boolean }) {
+  const found = o.found === true
+  const exploits = Array.isArray(o.exploits) ? (o.exploits as ExploitEntry[]) : []
+  const error = typeof o.error === 'string' ? o.error : null
+
+  return (
+    <div className="space-y-3">
+      <div className={cn('flex items-center gap-3 rounded-xl border px-4 py-3', found ? 'border-red-300 bg-red-50 text-red-900' : error ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-zinc-200 bg-zinc-50 text-zinc-600')}>
+        {found ? <ShieldAlert className="h-4 w-4 shrink-0" /> : error ? <AlertTriangle className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
+        <p className="text-sm font-semibold">
+          {found ? `${exploits.length} Public Exploit${exploits.length !== 1 ? 's' : ''} Found` : error ? 'Search Error' : 'No Public Exploits Found'}
+        </p>
+      </div>
+      {!!error && <p className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">{error}</p>}
+      {exploits.map((e, i) => (
+        <div key={i} className="rounded-xl border border-red-200 bg-red-50/40 p-3 space-y-1.5">
+          <div className="flex items-center gap-2">
+            <span className={cn('rounded border px-2 py-0.5 text-[10px] font-bold uppercase', e.source === 'exploitdb' ? 'border-blue-200 bg-blue-50 text-blue-800' : 'border-zinc-200 bg-zinc-100 text-zinc-700')}>{e.source}</span>
+            <span className="text-[10px] text-zinc-400">{e.date ? new Date(e.date).toLocaleDateString() : ''}</span>
+          </div>
+          <p className="text-xs text-zinc-800 leading-relaxed">{e.description}</p>
+          {e.url && (
+            <a href={e.url} target="_blank" rel="noopener noreferrer" className="inline-block font-mono text-[10px] text-blue-600 hover:underline break-all">{e.url}</a>
+          )}
+        </div>
+      ))}
+      {!campaignUI && <JsonDetails data={o} />}
+    </div>
+  )
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// CVE Intel — Assess Applicability
+// ─────────────────────────────────────────────────────────────────────────────
+
+type ApplicableHost = { ip: string; hostname?: string; matchedService: string }
+
+function ApplicabilitySection({ o, campaignUI }: { o: Record<string, unknown>; campaignUI: boolean }) {
+  const applicable = o.applicable === true
+  const cveId = typeof o.cveId === 'string' ? o.cveId : null
+  const hosts = Array.isArray(o.applicableHosts) ? (o.applicableHosts as ApplicableHost[]) : []
+  const totalScanned = typeof o.totalHostsScanned === 'number' ? o.totalHostsScanned : null
+
+  return (
+    <div className="space-y-3">
+      <div className={cn('flex items-center gap-3 rounded-xl border px-4 py-3', applicable ? 'border-red-300 bg-red-50 text-red-900' : 'border-green-200 bg-green-50 text-green-800')}>
+        {applicable ? <Crosshair className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
+        <div>
+          <p className="text-sm font-semibold">
+            {applicable ? `${hosts.length} Applicable Host${hosts.length !== 1 ? 's' : ''} Found` : 'No Applicable Hosts'}
+          </p>
+          {totalScanned !== null && (
+            <p className="text-[11px] opacity-75">{totalScanned} host{totalScanned !== 1 ? 's' : ''} scanned{cveId ? ` for ${cveId}` : ''}</p>
+          )}
+        </div>
+      </div>
+      {hosts.length > 0 && (
+        <div className="space-y-1.5">
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-red-700">Vulnerable Hosts</p>
+          {hosts.map((h, i) => (
+            <div key={i} className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50/40 px-3 py-2">
+              <span className="font-mono text-xs font-bold text-red-900">{h.ip}</span>
+              {h.hostname && <span className="text-xs text-zinc-600">{h.hostname}</span>}
+              <span className="ml-auto rounded border border-red-200 bg-white px-2 py-0.5 font-mono text-[10px] text-red-800">{h.matchedService}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {!campaignUI && <JsonDetails data={o} />}
+    </div>
+  )
+}
+
 export function AuditOutputCell({
   toolName,
   output,
@@ -718,6 +1219,38 @@ export function AuditOutputCell({
 
   if (toolName === 'searchsploit') {
     return <SearchsploitSection o={o} campaignUI={campaignUI} />
+  }
+
+  if (toolName === 'web_tech_detect') {
+    return <WebTechSection o={o} campaignUI={campaignUI} />
+  }
+
+  if (['lfi_test', 'xss_scan', 'auth_test', 'cors_test', 'ssrf_test'].includes(toolName)) {
+    return <WebAttackSection toolName={toolName} o={o} campaignUI={campaignUI} />
+  }
+
+  if (['ad_enum', 'kerberoast', 'asreproast', 'pass_the_hash', 'password_crack'].includes(toolName)) {
+    return <ADSection toolName={toolName} o={o} campaignUI={campaignUI} />
+  }
+
+  if (toolName === 'privesc_enum' || toolName === 'cred_harvest') {
+    return <PostExploitSection toolName={toolName} o={o} campaignUI={campaignUI} />
+  }
+
+  if (toolName === 'fetch_recent_cves') {
+    return <CveListSection o={o} campaignUI={campaignUI} />
+  }
+
+  if (toolName === 'search_github_poc') {
+    return <GitHubPoCSection o={o} campaignUI={campaignUI} />
+  }
+
+  if (toolName === 'search_exploitdb') {
+    return <ExploitDBSection o={o} campaignUI={campaignUI} />
+  }
+
+  if (toolName === 'assess_applicability') {
+    return <ApplicabilitySection o={o} campaignUI={campaignUI} />
   }
 
   if (toolName === 'nmap_scan') {

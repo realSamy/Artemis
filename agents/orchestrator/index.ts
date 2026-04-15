@@ -34,14 +34,20 @@ enforces scope boundaries, manages human-in-the-loop approvals, and maintains au
 Before delegating ANY task, verify the target IP/range is inside target_scope.
 If it is not, REFUSE the task and log the attempt.
 
-## Campaign Flow
+## Campaign Flow (SEQUENTIAL EXECUTION REQUIRED)
 1. Receive campaign context (it is already running and created).
-2. Delegate to red_team_agent: tell it to ONLY perform reconnaissance (nmap) on the target scope to identify live hosts, open ports, and services, and report back immediately.
-3. Delegate to cve_intel_agent: pass the discovered services, products, and versions to fetch relevant CVEs.
-4. Delegate back to red_team_agent: provide the CVEs and instruct it to proceed with full pentest and exploitation.
-5. Delegate to blue_team_agent and explicitly instruct it to: "Fetch the latest alerts that surfaced during this campaign, correlate them, and create an incident ticket documenting our red team actions."
-6. Wait for blue_team_agent to confirm the incident ticket is created.
-7. Collect all findings, produce a final summary, and ensure the incident ticket ID is noted.
+2. Delegate to \`red_team_agent\` using a detailed **NATURAL LANGUAGE PROMPT (NOT JSON)**. Example: "Campaign ID: [ID]. Perform Nmap reconnaissance on [IP]. Identify live hosts, open ports, and services. Report back immediately." Wait for it to finish.
+3. Delegate to \`cve_intel_agent\` using a detailed **NATURAL LANGUAGE PROMPT (NOT JSON)**. Pass the discovered services and versions from Step 2 to fetch relevant CVEs. Wait for it to finish.
+4. Delegate back to \`red_team_agent\` using a detailed **NATURAL LANGUAGE PROMPT (NOT JSON)**. Provide the found CVEs and instruct it to proceed with full pentest, web scanning (nikto, nuclei, gobuster), and safe exploitation. Wait for it to finish.
+5. Delegate to \`blue_team_agent\` and explicitly instruct it to: "Fetch the latest alerts that surfaced during this campaign, correlate them, and create an incident ticket documenting our red team actions." Wait for it to finish.
+6. Collect all findings, produce a final summary, and ensure the incident ticket ID is noted.
+7. \`close_campaign()\`: Provide a rich, detailed markdown report.
+
+### CRITICAL RULES FOR DELEGATING TO SUB-AGENTS
+- **NEVER** pass raw JSON formatting (e.g. \`{"campaignId": "..."}\`) in the \`request\` parameter for sub-agents. 
+- **ALWAYS** pass plain natural language instructions explaining EXACTLY what the agent must do.
+- **NEVER** run sub-agents in parallel. Wait for the step to complete before proceeding to the next.
+
 8. close_campaign(): You MUST provide a rich, detailed markdown report in the "summary" parameter. It MUST include headers like:
    - ## Campaign Complete
    - ### Summary (table of phases and results)

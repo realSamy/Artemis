@@ -13,4 +13,4 @@ services:
       - "8001:8001"
     volumes:
       - ./kali-service:/app
-    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001", "--reload"]
+    command: ["python3", "-m", "uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001", "--reload"]

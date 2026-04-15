@@ -24,7 +24,7 @@ msf_search to find the matching Metasploit module.`,
     query: z.string().describe('Search query (service name, version, CVE, etc.)'),
     exact: z.boolean().optional().describe('Use exact match (default false)'),
     json: z.boolean().optional().describe('Output as JSON for easier parsing (default true)'),
-    campaignId: z.string().optional().describe('Current campaign ID'),
+    campaignId: z.string().optional().describe('Campaign UUID from your task prompt. Copy it exactly — never invent one.'),
   }),
   execute: async ({ query, exact, json: jsonOutput, campaignId }) => {
     const start = Date.now()

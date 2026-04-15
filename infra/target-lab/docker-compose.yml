@@ -38,3 +38,18 @@ services:
         ipv4_address: 172.30.0.13
       artemis-net: {}
     restart: unless-stopped
+
+  # Metasploitable2 — multi-service vulnerable machine for full red team showcase
+  # Services: vsftpd 2.3.4 (FTP backdoor → port 6200 shell), Samba (open share),
+  # MySQL (no-auth root), PostgreSQL (postgres/postgres), SSH (msfadmin:msfadmin),
+  # Apache + PHP (port 80). Wazuh agent monitors auth, vsftpd, apache, samba, mysql logs.
+  metasploitable2:
+    build:
+      context: ./metasploitable2
+      dockerfile: Dockerfile
+    hostname: metasploitable2
+    networks:
+      target-net:
+        ipv4_address: 172.30.0.20
+      artemis-net: {}
+    restart: unless-stopped

@@ -24,9 +24,9 @@ export const nmapScanTool = new FunctionTool({
     target: z.string().describe('IP, hostname, or CIDR range to scan'),
     profile: z.enum(['discovery', 'quick', 'full', 'stealth', 'udp', 'vuln']).optional().describe('Scan profile (default: quick)'),
     extraFlags: z.string().optional().describe('Additional nmap flags appended verbatim'),
-    campaignId: z.string().optional().describe('Current campaign ID'),
+    campaignId: z.string().optional().describe('Campaign UUID from your task prompt (e.g. "7cb68597-9918-47ca-832b-3091455defde"). Copy it exactly — never invent one.'),
   }),
-  execute: async ({ target, profile, extraFlags, campaignId }): Promise<{ hostSummaries: NetworkHost[]; textOverview?: string; rawOutput: string; error?: string }> => {
+  execute: async ({ target, profile, extraFlags, campaignId }): Promise<{ hostSummaries: NetworkHost[]; textOverview?: string; error?: string }> => {
     const start = Date.now()
     const flags = PROFILES[profile ?? 'quick']
     const extra = extraFlags ?? ''
@@ -35,9 +35,8 @@ export const nmapScanTool = new FunctionTool({
     const result = await kesExec(command, 300)
 
     if (result.returncode !== 0 && !result.stdout) {
-      const errOut = { hostSummaries: [], rawOutput: result.stderr, error: result.stderr }
-      await logger.audit('nmap_scan', { target, profile, extraFlags }, errOut, Date.now() - start, campaignId)
-      return errOut
+      await logger.audit('nmap_scan', { target, profile, extraFlags }, { hostSummaries: [], error: result.stderr }, Date.now() - start, campaignId)
+      return { hostSummaries: [], error: result.stderr }
     }
 
     const hosts = NmapParser.parseXml(result.stdout)
@@ -58,8 +57,8 @@ export const nmapScanTool = new FunctionTool({
     }
 
     const textOverview = `Nmap scan completed successfully. Found ${hosts.length} live host(s).`
-    const successOut = { hostSummaries: hosts, textOverview, rawOutput: result.stdout }
-    await logger.audit('nmap_scan', { target, profile, extraFlags }, successOut, Date.now() - start, campaignId)
-    return successOut
+    // rawOutput (XML) goes to audit log only — not returned to agent to avoid context bloat
+    await logger.audit('nmap_scan', { target, profile, extraFlags }, { hostSummaries: hosts, textOverview, rawOutput: result.stdout }, Date.now() - start, campaignId)
+    return { hostSummaries: hosts, textOverview }
   },
 })

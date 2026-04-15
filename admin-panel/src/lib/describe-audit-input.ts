@@ -108,7 +108,10 @@ function byTool(toolName: string, o: Record<string, unknown>): AuditInputRow[] {
       return rows
 
     case 'gobuster_scan':
-      push(rows, 'Target URL', o.url)
+      // New schema: target + port (url may be present in older audit rows)
+      if (o.target) push(rows, 'Target', o.target)
+      if (o.port) push(rows, 'Port', o.port)
+      if (o.url && !o.target) push(rows, 'Target URL', o.url)
       push(rows, 'Mode', o.mode)
       if (o.wordlist) push(rows, 'Wordlist', o.wordlist)
       if (o.extensions) push(rows, 'Extensions', o.extensions)
@@ -118,6 +121,7 @@ function byTool(toolName: string, o: Record<string, unknown>): AuditInputRow[] {
 
     case 'nuclei_scan':
       push(rows, 'Target', o.target)
+      if (o.port) push(rows, 'Port', o.port)
       if (o.templates) push(rows, 'Templates', o.templates)
       if (o.severity) push(rows, 'Severity filter', o.severity)
       if (o.extraFlags) push(rows, 'Extra flags', o.extraFlags)
@@ -126,8 +130,103 @@ function byTool(toolName: string, o: Record<string, unknown>): AuditInputRow[] {
 
     case 'nikto_scan':
       push(rows, 'Target', o.target)
+      push(rows, 'Port', o.port)
       if (o.tuning) push(rows, 'Tuning', o.tuning)
       if (o.extraFlags) push(rows, 'Extra flags', o.extraFlags)
+      if (o.campaignId) push(rows, 'Campaign', o.campaignId)
+      return rows
+
+    case 'web_tech_detect':
+      push(rows, 'Target', o.target)
+      push(rows, 'Port', o.port)
+      if (o.campaignId) push(rows, 'Campaign', o.campaignId)
+      return rows
+
+    case 'lfi_test':
+      push(rows, 'Target', o.target)
+      push(rows, 'Port', o.port)
+      push(rows, 'Path', o.path)
+      push(rows, 'Parameter', o.parameter)
+      if (o.method) push(rows, 'Method', o.method)
+      if (o.campaignId) push(rows, 'Campaign', o.campaignId)
+      return rows
+
+    case 'xss_scan':
+      push(rows, 'URL', o.url)
+      if (o.method) push(rows, 'Method', o.method)
+      if (o.postData) push(rows, 'POST data', o.postData)
+      if (o.campaignId) push(rows, 'Campaign', o.campaignId)
+      return rows
+
+    case 'auth_test':
+      push(rows, 'Target', o.target)
+      push(rows, 'Port', o.port)
+      push(rows, 'Login path', o.loginPath)
+      if (o.usernameField) push(rows, 'Username field', o.usernameField)
+      if (o.campaignId) push(rows, 'Campaign', o.campaignId)
+      return rows
+
+    case 'cors_test':
+      push(rows, 'Target', o.target)
+      push(rows, 'Port', o.port)
+      if (Array.isArray(o.paths)) push(rows, 'Paths', o.paths)
+      if (o.campaignId) push(rows, 'Campaign', o.campaignId)
+      return rows
+
+    case 'ssrf_test':
+      push(rows, 'Target', o.target)
+      push(rows, 'Port', o.port)
+      push(rows, 'Path', o.path)
+      push(rows, 'Parameter', o.parameter)
+      if (o.campaignId) push(rows, 'Campaign', o.campaignId)
+      return rows
+
+    case 'ad_enum':
+      push(rows, 'DC IP', o.dcIp)
+      if (o.domain) push(rows, 'Domain', o.domain)
+      if (o.username) push(rows, 'Username', o.username)
+      if (o.campaignId) push(rows, 'Campaign', o.campaignId)
+      return rows
+
+    case 'kerberoast':
+      push(rows, 'DC IP', o.dcIp)
+      push(rows, 'Domain', o.domain)
+      push(rows, 'Username', o.username)
+      if (o.campaignId) push(rows, 'Campaign', o.campaignId)
+      return rows
+
+    case 'asreproast':
+      push(rows, 'DC IP', o.dcIp)
+      push(rows, 'Domain', o.domain)
+      if (Array.isArray(o.users)) push(rows, 'Users tested', o.users.length)
+      if (o.campaignId) push(rows, 'Campaign', o.campaignId)
+      return rows
+
+    case 'pass_the_hash':
+      push(rows, 'Target IP', o.targetIp)
+      push(rows, 'Username', o.username)
+      push(rows, 'Method', o.method)
+      if (o.domain) push(rows, 'Domain', o.domain)
+      if (o.campaignId) push(rows, 'Campaign', o.campaignId)
+      return rows
+
+    case 'password_crack':
+      push(rows, 'Hash file', o.hashFile)
+      push(rows, 'Hash type', o.hashType)
+      if (o.wordlist) push(rows, 'Wordlist', o.wordlist)
+      if (o.campaignId) push(rows, 'Campaign', o.campaignId)
+      return rows
+
+    case 'privesc_enum':
+      push(rows, 'Target OS', o.targetOS)
+      push(rows, 'Shell ID', o.msfShellId)
+      if (o.campaignId) push(rows, 'Campaign', o.campaignId)
+      return rows
+
+    case 'cred_harvest':
+      push(rows, 'Target OS', o.targetOS)
+      push(rows, 'Shell ID', o.msfShellId)
+      if (o.webRoot) push(rows, 'Web root', o.webRoot)
       if (o.campaignId) push(rows, 'Campaign', o.campaignId)
       return rows
 

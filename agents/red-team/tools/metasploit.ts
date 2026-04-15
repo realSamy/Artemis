@@ -3,6 +3,8 @@ import { z } from 'zod/v4'
 import { msfStart, msfRun, msfClose, kesGetLhost } from '../../shared/kes-client.js'
 import { createLogger } from '../../shared/logger.js'
 import { db } from '../../shared/db-client.js'
+import { resolvePortProtocol } from '../lib/port-protocol.js'
+import { validateMsfModule } from '../lib/msf-validator.js'
 
 const logger = createLogger('red_team_agent')
 
@@ -93,7 +95,7 @@ Examples:
   query: "eternalblue"`,
   parameters: z.object({
     query: z.string().describe("MSF search query, e.g. 'cve:2021-41773' or 'type:exploit platform:linux smb'"),
-    campaignId: z.string().optional().describe('Current campaign ID'),
+    campaignId: z.string().optional().describe('Campaign UUID from your task prompt. Copy it exactly — never invent one.'),
   }),
   execute: async ({ query, campaignId }) => {
     const start = Date.now()
@@ -146,16 +148,18 @@ IMPORTANT CRITICAL RULES:
     module: z.string().describe("Full module path, e.g. 'exploit/unix/ftp/vsftpd_234_backdoor'"),
     rhosts: z.string().optional().describe('Target IP address (RHOSTS)'),
     target: z.string().optional().describe('Target index or name, e.g. "0" or "1" (check show targets first!).'),
-    port: z.number().optional().describe('Target port (if applicable to module)'),
+    port: z.number().optional().describe('Target port (if applicable to module). Used to auto-detect SSL — always provide this.'),
+    nmapTags: z.array(z.string()).optional().describe('nmap service tags for the port, e.g. ["ssl","http"]. Improves SSL auto-detection.'),
+    targetOS: z.string().optional().describe('OS from nmap OS detection, e.g. "Linux 4.15" or "Windows Server 2016". Used to validate platform compatibility.'),
     payload: z.string().optional().describe("Payload string. CRITICAL: Leave empty to use default! NEVER guess this!"),
     options: z.record(z.string(), z.string()).optional().describe('Additional MSF options as key-value, e.g. {"TARGETURI": "/cgi-bin"}'),
     lhost: z.string().optional().describe('Override auto-detected LHOST for reverse payloads. Leave empty for auto-detect.'),
     lport: z.number().optional().describe('Listener port for reverse payloads (default 4444)'),
     skipLhost: z.boolean().optional().describe('Set true for bind/interactive payloads that do NOT need LHOST (e.g. cmd/unix/interact)'),
-    campaignId: z.string().optional().describe('Current campaign ID'),
+    campaignId: z.string().optional().describe('Campaign UUID from your task prompt. Copy it exactly — never invent one.'),
     approvalId: z.string().describe('The UUID of an APPROVED request returned by request_approval(). This is strictly required for exploits. Call request_approval first.'),
   }),
-  execute: async ({ module, rhosts, target, port, payload, options, lhost, lport, skipLhost, campaignId, approvalId }) => {
+  execute: async ({ module, rhosts, target, port, nmapTags, targetOS, payload, options, lhost, lport, skipLhost, campaignId, approvalId }) => {
     if (!approvalId) {
       return { error: 'Access Denied: You MUST provide an approvalId from a successful request_approval() call before running an exploit.' }
     }
@@ -163,9 +167,40 @@ IMPORTANT CRITICAL RULES:
     if (row.rows[0]?.status !== 'approved') {
       return { error: `Access Denied: approvalId ${approvalId} is not approved or is invalid. Call request_approval() and wait for approval.` }
     }
-    
+
+    // ── Pre-flight: validate module before spending 180s on a doomed exploit ──
+    const validation = validateMsfModule(
+      module,
+      port,
+      targetOS,
+      nmapTags ?? [],
+      payload,
+      options ?? {},
+    )
+    if (!validation.valid) {
+      return {
+        error: 'Module validation failed — fix the following before exploiting:',
+        validationErrors: validation.errors,
+        validationWarnings: validation.warnings,
+        suggestions: validation.suggestions,
+      }
+    }
+
     const start = Date.now()
     let sessionId = await _getOrCreateSession(campaignId ?? 'default')
+
+    // ── Auto-detect SSL setting from port + nmap tags ──────────────────────
+    // This prevents the common mistake of running SSL=true on port 80 or SSL=false on port 443.
+    const mergedOptions: Record<string, string> = { ...(options ?? {}) }
+    if (port !== undefined) {
+      const proto = resolvePortProtocol(port, nmapTags ?? [])
+      // Only auto-set SSL if the module deals with HTTP and the caller hasn't overridden it
+      const isHttpModule = module.toLowerCase().includes('http') || module.toLowerCase().includes('web')
+      const callerSetSSL = 'SSL' in mergedOptions || 'ssl' in mergedOptions
+      if (isHttpModule && !callerSetSSL && proto.msfSSLOption !== null) {
+        mergedOptions['SSL'] = proto.msfSSLOption ? 'true' : 'false'
+      }
+    }
 
     // ── Build command sequence ──
     const commands: string[] = [
@@ -195,11 +230,9 @@ IMPORTANT CRITICAL RULES:
       }
     }
 
-    // Extra options
-    if (options) {
-      for (const [k, v] of Object.entries(options)) {
-        commands.push(`set ${k} ${v}`)
-      }
+    // Extra options (including auto-set SSL)
+    for (const [k, v] of Object.entries(mergedOptions)) {
+      commands.push(`set ${k} ${v}`)
     }
 
     // Show options for audit visibility
@@ -246,14 +279,24 @@ IMPORTANT CRITICAL RULES:
     const sessionsResult = await safeMsfRun(sessionId, 'sessions -l')
     allOutput += `\n┌─ sessions -l\n${sessionsResult.output}\n`
 
-    // Parse sessions table for active sessions
+    // Parse sessions table for active sessions.
+    // MSF formats observed:
+    //   "  1  shell  unix  ..."              (basic shell)
+    //   "  2  shell cmd/unix  ..."           (cmd shell — old regex missed this)
+    //   "  3  meterpreter x64/linux  ..."    (meterpreter)
+    //   "  4  meterpreter x86/windows  ..."
+    // We match any line starting with a session number followed by shell or meterpreter.
     const sessionLines = sessionsResult.output.split('\n')
     const activeSessionIds: string[] = []
     for (const line of sessionLines) {
-      // MSF sessions table format: "  1  shell unix  ..."  or "  2  meterpreter x64/linux  ..."
-      const match = line.match(/^\s*(\d+)\s+(shell|meterpreter)\s/)
+      const match = line.match(/^\s*(\d+)\s+(shell|meterpreter)/)
       if (match) activeSessionIds.push(match[1])
     }
+
+    // Also check for auxiliary module success (no session but "[+]" output = finding)
+    const auxiliarySuccess =
+      !activeSessionIds.length &&
+      (sessionsResult.output.includes('[+]') || allOutput.includes('[+]'))
 
     const sessionOpened = activeSessionIds.length > 0
 
@@ -261,44 +304,49 @@ IMPORTANT CRITICAL RULES:
     let proof = ''
     if (sessionOpened) {
       const sid = activeSessionIds[activeSessionIds.length - 1] // newest session
-      const interactResult = await safeMsfRun(sessionId, `sessions -i ${sid}`, undefined, 15)
-      proof += interactResult.output + '\n'
-
-      const proofCommands = ['whoami', 'id', 'hostname']
-      for (const pcmd of proofCommands) {
+      // Use sessions -c to run proof commands non-interactively — avoids PTY prompt switching
+      // that breaks msfRun when using sessions -i
+      for (const pcmd of ['whoami', 'id', 'hostname']) {
         try {
-          const pr = await safeMsfRun(sessionId, pcmd, undefined, 10)
+          const pr = await safeMsfRun(sessionId, `sessions -c ${JSON.stringify(pcmd)} -i ${sid}`, undefined, 15)
           proof += `${pcmd}: ${pr.output}\n`
         } catch {
           // Some commands may fail in certain session types
         }
       }
-
-      // Return to MSF console
-      await safeMsfRun(sessionId, 'background', undefined, 5).catch(() => {})
     }
 
     // ── Audit log with FULL output (user requested) ──
     await logger.audit(
       'run_exploit',
-      { module, target, port, payload, options: options ?? {} },
+      { module, target, port, payload, options: mergedOptions },
       {
         sessionOpened,
+        auxiliarySuccess,
         activeSessionIds,
         proof: proof || undefined,
         output: allOutput,
+        validationWarnings: validation.warnings,
       },
       Date.now() - start,
       campaignId,
     )
 
+    // Truncate output sent to agent — full output in audit log
+    const MAX_OUT = 3000
+    const outputForAgent = allOutput.length > MAX_OUT
+      ? allOutput.slice(0, MAX_OUT) + `\n...[truncated — see audit log for full output]`
+      : allOutput
+
     return {
-      success: lastSuccess,
+      success: lastSuccess || auxiliarySuccess,
       sessionOpened,
+      auxiliarySuccess,
       activeSessionIds,
       proof: proof || undefined,
-      output: allOutput,
+      output: outputForAgent,
       msfSessionId: sessionId,
+      validationWarnings: validation.warnings.length > 0 ? validation.warnings : undefined,
     }
   },
 })
@@ -320,11 +368,22 @@ Use this for interactive workflows:
   - "sessions -l"                                    → list opened sessions
   - "sessions -i 1"                                  → interact with session 1
 
+AUXILIARY MODULE RULE — CRITICAL:
+Auxiliary modules (paths starting with auxiliary/) use run_msf_command("run"), NOT run_exploit().
+run_exploit() is ONLY for exploit/* paths. Using it on auxiliary/* always fails silently.
+Example — CVE-2021-41773 file read (no CGI/shell needed):
+  run_msf_command("use auxiliary/scanner/http/apache_normalize_path")
+  run_msf_command("set RHOSTS 172.18.0.8")
+  run_msf_command("set ACTION READ_FILE")
+  run_msf_command("set FILEPATH /etc/passwd")
+  run_msf_command("run")
+If this returns /etc/passwd contents → vulnerability confirmed → escalate to RCE exploit.
+
 A single session is automatically managed for your campaign.`,
   parameters: z.object({
     command: z.string().describe('MSF command to execute'),
     timeout: z.number().optional().describe('Command timeout in seconds (default 120)'),
-    campaignId: z.string().optional().describe('Current campaign ID'),
+    campaignId: z.string().optional().describe('Campaign UUID from your task prompt. Copy it exactly — never invent one.'),
   }),
   execute: async ({ command, timeout, campaignId }) => {
     let finalCommand = command.trim()
