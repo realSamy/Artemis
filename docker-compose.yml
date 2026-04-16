@@ -93,7 +93,7 @@ services:
       DATABASE_URL: postgresql://${POSTGRES_USER:-artemis}:${POSTGRES_PASSWORD:-artemis_db_secret}@postgres:5433/${POSTGRES_DB:-artemis}
       REDIS_URL: redis://redis:6379
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-change_this_to_a_strong_random_secret}
-      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:5173}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://hackathon.acrossthe.cloud}
       JIRA_CLIENT_ID: ${JIRA_CLIENT_ID:-}
       JIRA_CLIENT_SECRET: ${JIRA_CLIENT_SECRET:-}
       JIRA_REDIRECT_URI: ${JIRA_REDIRECT_URI:-}
@@ -141,6 +141,8 @@ services:
     networks:
       - artemis-net
     restart: unless-stopped
+
+
 
 
 
