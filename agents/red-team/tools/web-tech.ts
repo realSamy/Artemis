@@ -6,6 +6,11 @@ import { buildTargetUrl } from '../lib/port-protocol.js'
 
 const logger = createLogger('red_team_agent')
 
+const ANSI_RE = /\x1b\[[0-9;]*[A-Za-z]/g
+function stripAnsi(s: string): string {
+  return s.replace(ANSI_RE, '')
+}
+
 export interface TechStack {
   cms?: string           // wordpress, drupal, joomla, etc.
   framework?: string     // laravel, django, rails, spring, etc.
@@ -45,8 +50,7 @@ Also reveals deprecated TLS versions and security headers status.`,
     const start = Date.now()
     const url = buildTargetUrl(target, port, nmapTags ?? [])
 
-    // Run whatweb for fingerprinting
-    const whatwebResult = await kesExec(`whatweb -a 3 --no-errors ${url}`, 60)
+    const whatwebResult = await kesExec(`whatweb -a 3 --no-errors --color=never ${url}`, 60)
 
     // Fetch headers manually for reliable extraction
     const curlResult = await kesExec(
@@ -60,7 +64,7 @@ Also reveals deprecated TLS versions and security headers status.`,
       sslResult = await kesExec(`sslscan --no-colour ${target}:${port}`, 30)
     }
 
-    const techStack = parseTechStack(whatwebResult.stdout, curlResult.stdout, sslResult.stdout)
+    const techStack = parseTechStack(stripAnsi(whatwebResult.stdout), curlResult.stdout, sslResult.stdout)
 
     // Generate tool recommendations based on detected stack
     const recommendations = buildRecommendations(techStack)
@@ -68,16 +72,24 @@ Also reveals deprecated TLS versions and security headers status.`,
     await logger.audit(
       'web_tech_detect',
       { url },
-      { cms: techStack.cms, server: techStack.server, waf: techStack.waf },
+      { 
+        cms: techStack.cms, 
+        server: techStack.server, 
+        waf: techStack.waf,
+        rawWhatweb: whatwebResult.stdout.slice(0, 1000) 
+      },
       Date.now() - start,
       campaignId,
     )
 
+    const detectedTech = parseWhatWebTags(stripAnsi(whatwebResult.stdout))
+
     return {
       url,
       techStack,
+      detectedTech,
       recommendations,
-      rawWhatweb: whatwebResult.stdout,
+      rawWhatweb: stripAnsi(whatwebResult.stdout),
       rawHeaders: curlResult.stdout,
     }
   },
@@ -118,18 +130,33 @@ function parseTechStack(whatweb: string, headers: string, ssl: string): TechStac
   // Framework/language detection
   let framework: string | undefined
   let language: string | undefined
-  if (lower.includes('laravel') || parsedHeaders['x-powered-by']?.toLowerCase().includes('laravel')) {
+  const poweredBy = (parsedHeaders['x-powered-by'] ?? '').toLowerCase()
+  if (lower.includes('laravel') || poweredBy.includes('laravel')) {
     framework = 'laravel'; language = 'php'
   } else if (lower.includes('django') || lower.includes('csrftoken')) {
     framework = 'django'; language = 'python'
+  } else if (lower.includes('flask') || poweredBy.includes('flask')) {
+    framework = 'flask'; language = 'python'
   } else if (lower.includes('rails') || parsedHeaders['x-runtime']) {
     framework = 'rails'; language = 'ruby'
   } else if (lower.includes('spring') || lower.includes('java')) {
     framework = 'spring'; language = 'java'
-  } else if (parsedHeaders['x-powered-by']?.toLowerCase().includes('php') || lower.includes('php')) {
-    language = 'php'
+  } else if (lower.includes('next.js') || lower.includes('nextjs') || parsedHeaders['x-nextjs-cache'] || parsedHeaders['x-nextjs-matched-path']) {
+    framework = 'next.js'; language = 'javascript'
+  } else if (lower.includes('nuxt')) {
+    framework = 'nuxt'; language = 'javascript'
+  } else if (lower.includes('express') || poweredBy.includes('express')) {
+    framework = 'express'; language = 'javascript'
   } else if (lower.includes('asp.net') || parsedHeaders['x-aspnet-version']) {
     framework = 'asp.net'; language = 'c#'
+  } else if (poweredBy.includes('php') || lower.includes('php')) {
+    language = 'php'
+  } else if (lower.includes('python') || poweredBy.includes('python')) {
+    language = 'python'
+  } else if (lower.includes('node') || poweredBy.includes('node')) {
+    language = 'javascript'
+  } else if (lower.includes('ruby') || poweredBy.includes('ruby')) {
+    language = 'ruby'
   }
 
   // WAF detection
@@ -139,12 +166,18 @@ function parseTechStack(whatweb: string, headers: string, ssl: string): TechStac
   else if (parsedHeaders['x-sucuri-id']) waf = 'sucuri'
   else if (lower.includes('mod_security') || lower.includes('modsec')) waf = 'mod_security'
 
-  // TLS version (from sslscan)
-  let tlsVersion: string | undefined
-  if (ssl.includes('TLSv1.0')) tlsVersion = 'TLS 1.0 (deprecated)'
-  else if (ssl.includes('TLSv1.1')) tlsVersion = 'TLS 1.1 (deprecated)'
-  else if (ssl.includes('TLSv1.2')) tlsVersion = 'TLS 1.2'
-  else if (ssl.includes('TLSv1.3')) tlsVersion = 'TLS 1.3'
+  // TLS version (from sslscan — only flag protocols that are enabled/accepted)
+  const sslLower = ssl.toLowerCase()
+  const tlsEnabled = (proto: string) =>
+    new RegExp(`${proto}\\s+(enabled|accepted)`, 'i').test(ssl) ||
+    sslLower.includes(`${proto.toLowerCase()}  enabled`)
+
+  const tlsVersions: string[] = []
+  if (tlsEnabled('TLSv1.0')) tlsVersions.push('TLS 1.0 (deprecated)')
+  if (tlsEnabled('TLSv1.1')) tlsVersions.push('TLS 1.1 (deprecated)')
+  if (tlsEnabled('TLSv1.2')) tlsVersions.push('TLS 1.2')
+  if (tlsEnabled('TLSv1.3')) tlsVersions.push('TLS 1.3')
+  const tlsVersion = tlsVersions.length > 0 ? tlsVersions.join(', ') : undefined
 
   return {
     cms,
@@ -201,4 +234,76 @@ function buildRecommendations(stack: TechStack): string[] {
   }
 
   return rec
+}
+
+export type WhatWebTag = { name: string; values: string[] }
+
+function splitWhatWebParts(s: string): string[] {
+  const parts: string[] = []
+  let depth = 0
+  let start = 0
+  for (let i = 0; i < s.length; i++) {
+    if (s[i] === '[') depth++
+    else if (s[i] === ']') depth--
+    else if (s[i] === ',' && depth === 0) {
+      parts.push(s.slice(start, i).trim())
+      start = i + 1
+    }
+  }
+  const last = s.slice(start).trim()
+  if (last) parts.push(last)
+  return parts
+}
+
+function parseWhatWebTags(raw: string): WhatWebTag[] {
+  const lines = raw.split('\n').filter(l => l.trim())
+  const tags: WhatWebTag[] = []
+  const seen = new Set<string>()
+
+  for (const line of lines) {
+    let afterUrl = line.replace(/^https?:\/\/\S+\s*/, '')
+    afterUrl = afterUrl.replace(/^\[\d{3}\s[^\]]*\]\s*/, '')
+
+    const parts = splitWhatWebParts(afterUrl)
+
+    for (const part of parts) {
+      const trimmed = part.trim()
+      if (!trimmed) continue
+
+      const bracketIdx = trimmed.indexOf('[')
+      if (bracketIdx === -1) {
+        const name = trimmed
+        if (name && !seen.has(name.toLowerCase())) {
+          seen.add(name.toLowerCase())
+          tags.push({ name, values: [] })
+        }
+        continue
+      }
+
+      const name = trimmed.slice(0, bracketIdx).trim()
+      if (!name) continue
+
+      const values: string[] = []
+      const re = /\[([^\]]*)\]/g
+      let m: RegExpExecArray | null
+      while ((m = re.exec(trimmed)) !== null) {
+        if (m[1]) values.push(m[1])
+      }
+
+      const key = name.toLowerCase()
+      if (seen.has(key)) {
+        const existing = tags.find(t => t.name.toLowerCase() === key)
+        if (existing) {
+          for (const v of values) {
+            if (!existing.values.includes(v)) existing.values.push(v)
+          }
+        }
+      } else {
+        seen.add(key)
+        tags.push({ name, values })
+      }
+    }
+  }
+
+  return tags
 }

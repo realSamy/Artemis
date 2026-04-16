@@ -10,7 +10,7 @@ CREATE TABLE campaigns (
   name            TEXT NOT NULL,
   target_scope    TEXT[] NOT NULL,
   status          TEXT NOT NULL DEFAULT 'queued'
-                  CHECK (status IN ('queued','running','paused','completed','failed')),
+                  CHECK (status IN ('queued','running','paused','completed','failed','aborted')),
   max_risk_level  TEXT NOT NULL DEFAULT 'high'
                   CHECK (max_risk_level IN ('low','medium','high','critical')),
   testing_mode    TEXT NOT NULL DEFAULT 'black_box'
@@ -19,6 +19,7 @@ CREATE TABLE campaigns (
   started_at      TIMESTAMPTZ,
   ended_at        TIMESTAMPTZ,
   findings_count  INTEGER NOT NULL DEFAULT 0,
+  error_message   TEXT,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

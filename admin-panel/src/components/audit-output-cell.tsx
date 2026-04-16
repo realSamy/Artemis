@@ -702,6 +702,100 @@ function TechBadge({ icon, label, value, color }: TechBadgeProps) {
   )
 }
 
+type DetectedTag = { name: string; values: string[] }
+
+function parseWhatWebTags(raw: string): DetectedTag[] {
+  const lines = raw.split('\n').filter(l => l.trim())
+  const tags: DetectedTag[] = []
+  const seen = new Set<string>()
+
+  for (const line of lines) {
+    let afterUrl = line.replace(/^https?:\/\/\S+\s*/, '')
+    afterUrl = afterUrl.replace(/^\[\d{3}\s[^\]]*\]\s*/, '')
+
+    const parts: string[] = []
+    let depth = 0
+    let start = 0
+    for (let i = 0; i < afterUrl.length; i++) {
+      if (afterUrl[i] === '[') depth++
+      else if (afterUrl[i] === ']') depth--
+      else if (afterUrl[i] === ',' && depth === 0) {
+        parts.push(afterUrl.slice(start, i).trim())
+        start = i + 1
+      }
+    }
+    const last = afterUrl.slice(start).trim()
+    if (last) parts.push(last)
+
+    for (const part of parts) {
+      const trimmed = part.trim()
+      if (!trimmed) continue
+
+      const bracketIdx = trimmed.indexOf('[')
+      if (bracketIdx === -1) {
+        if (trimmed && !seen.has(trimmed.toLowerCase())) {
+          seen.add(trimmed.toLowerCase())
+          tags.push({ name: trimmed, values: [] })
+        }
+        continue
+      }
+
+      const name = trimmed.slice(0, bracketIdx).trim()
+      if (!name) continue
+
+      const values: string[] = []
+      const re = /\[([^\]]*)\]/g
+      let m: RegExpExecArray | null
+      while ((m = re.exec(trimmed)) !== null) {
+        if (m[1]) values.push(m[1])
+      }
+
+      const key = name.toLowerCase()
+      if (seen.has(key)) {
+        const existing = tags.find(t => t.name.toLowerCase() === key)
+        if (existing) {
+          for (const v of values) {
+            if (!existing.values.includes(v)) existing.values.push(v)
+          }
+        }
+      } else {
+        seen.add(key)
+        tags.push({ name, values })
+      }
+    }
+  }
+
+  return tags
+}
+
+const TAG_COLORS: Record<string, TechBadgeProps['color']> = {
+  httpserver: 'zinc',
+  ip: 'blue',
+  country: 'green',
+  title: 'violet',
+  html5: 'amber',
+  frame: 'amber',
+  cookies: 'orange',
+  'x-powered-by': 'violet',
+  'meta-author': 'zinc',
+  email: 'red',
+  'open-graph-protocol': 'blue',
+  script: 'amber',
+  'redirect-location': 'orange',
+}
+
+const TAG_ICONS: Record<string, typeof Globe> = {
+  httpserver: Server,
+  ip: Globe,
+  country: Globe,
+  title: Layers,
+  email: Key,
+}
+
+function tagColor(name: string): TechBadgeProps['color'] {
+  return TAG_COLORS[name.toLowerCase()] ?? 'zinc'
+}
+
 function WebTechSection({ o, campaignUI }: { o: Record<string, unknown>; campaignUI: boolean }) {
   const stack = o.techStack as Record<string, unknown> | undefined
   const recs = Array.isArray(o.recommendations) ? (o.recommendations as string[]) : []
@@ -709,6 +803,18 @@ function WebTechSection({ o, campaignUI }: { o: Record<string, unknown>; campaig
   const wafDetected = !!stack?.waf
   const tlsStr = stack?.tlsVersion ? String(stack.tlsVersion) : ''
   const tlsDeprecated = tlsStr.includes('deprecated') || tlsStr.includes('1.0') || tlsStr.includes('1.1')
+
+  const rawWhatweb = typeof o.rawWhatweb === 'string' ? o.rawWhatweb.trim() : ''
+  const stackRaw = typeof stack?.raw === 'string' ? (stack.raw as string).trim() : ''
+  const whatwebSource = rawWhatweb || stackRaw
+
+  const detectedTech = Array.isArray(o.detectedTech) && o.detectedTech.length > 0
+    ? (o.detectedTech as DetectedTag[])
+    : whatwebSource ? parseWhatWebTags(whatwebSource) : []
+
+  const hasBadges = !!(stack?.cms || stack?.framework || stack?.language || stack?.server || stack?.waf || tlsStr)
+
+  const stackHeaders = (stack?.headers && typeof stack.headers === 'object') ? stack.headers as Record<string, string> : null
 
   return (
     <div className="space-y-4">
@@ -726,8 +832,8 @@ function WebTechSection({ o, campaignUI }: { o: Record<string, unknown>; campaig
         )}
       </div>
 
-      {/* Tech stack grid */}
-      {stack && (
+      {/* Known tech stack badges (CMS, framework, etc.) */}
+      {stack && hasBadges && (
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {!!stack.cms      && <TechBadge icon={<Globe   className="h-3.5 w-3.5" />} label="CMS"       value={String(stack.cms)}       color="blue"   />}
           {!!stack.framework && <TechBadge icon={<Layers  className="h-3.5 w-3.5" />} label="Framework" value={String(stack.framework)}  color="violet" />}
@@ -736,6 +842,77 @@ function WebTechSection({ o, campaignUI }: { o: Record<string, unknown>; campaig
           {!!stack.waf       && <TechBadge icon={<Shield  className="h-3.5 w-3.5" />} label="WAF"       value={String(stack.waf)}        color="orange" />}
           {!!tlsStr          && <TechBadge icon={tlsDeprecated ? <Lock className="h-3.5 w-3.5" /> : <ShieldCheck className="h-3.5 w-3.5" />} label="TLS" value={tlsStr} color={tlsDeprecated ? 'red' : 'green'} />}
         </div>
+      )}
+
+      {/* Dynamic WhatWeb tags */}
+      {detectedTech.length > 0 && (
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500 mb-2">Detected Technologies</p>
+          <div className="flex flex-wrap gap-2">
+            {detectedTech.map((tag, i) => {
+              const color = tagColor(tag.name)
+              const IconCmp = TAG_ICONS[tag.name.toLowerCase()]
+              const display = tag.values.length > 0 ? `${tag.name}: ${tag.values.join(', ')}` : tag.name
+              return (
+                <span
+                  key={i}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-medium',
+                    color === 'blue'   && 'border-blue-200   bg-blue-50   text-blue-800',
+                    color === 'violet' && 'border-violet-200 bg-violet-50 text-violet-800',
+                    color === 'amber'  && 'border-amber-200  bg-amber-50  text-amber-800',
+                    color === 'zinc'   && 'border-zinc-200   bg-zinc-50   text-zinc-700',
+                    color === 'orange' && 'border-orange-200 bg-orange-50 text-orange-800',
+                    color === 'green'  && 'border-green-200  bg-green-50  text-green-800',
+                    color === 'red'    && 'border-red-200    bg-red-50    text-red-800',
+                  )}
+                >
+                  {IconCmp ? <IconCmp className="h-3 w-3 shrink-0 opacity-60" /> : null}
+                  {tag.values.length > 0 ? (
+                    <span><span className="font-semibold">{tag.name}</span> <span className="opacity-75">{tag.values.join(', ')}</span></span>
+                  ) : (
+                    <span className="font-semibold">{tag.name}</span>
+                  )}
+                </span>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Response headers */}
+      {stackHeaders && Object.keys(stackHeaders).length > 0 && (
+        <details className="group">
+          <summary className="cursor-pointer select-none text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500 hover:text-zinc-700">
+            Response Headers ({Object.keys(stackHeaders).length})
+          </summary>
+          <div className="mt-2 rounded-xl border border-zinc-200 bg-white overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[11px]">
+                <tbody>
+                  {Object.entries(stackHeaders).slice(0, 20).map(([k, v]) => (
+                    <tr key={k} className="border-b border-zinc-50 last:border-0">
+                      <td className="px-3 py-1.5 font-mono font-medium text-zinc-600 whitespace-nowrap">{k}</td>
+                      <td className="px-3 py-1.5 font-mono text-zinc-800 break-all">{v}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </details>
+      )}
+
+      {/* WhatWeb raw output — collapsible */}
+      {rawWhatweb && (
+        <details className="group">
+          <summary className="cursor-pointer select-none text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500 hover:text-zinc-700">
+            WhatWeb raw output
+          </summary>
+          <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-xl border border-zinc-200 bg-zinc-50 p-3 font-mono text-[11px] leading-relaxed text-zinc-700">
+            {rawWhatweb}
+          </pre>
+        </details>
       )}
 
       {/* Recommendations */}

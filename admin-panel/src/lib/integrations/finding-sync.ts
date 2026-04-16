@@ -16,7 +16,7 @@ interface FindingRow {
 }
 
 async function loadFinding(findingId: string): Promise<FindingRow | null> {
-  const res = await db.query<FindingRow>(
+  const res = await db.query(
     `SELECT id, title, description, severity, affected_host, affected_service, campaign_id, status
        FROM findings WHERE id = $1`,
     [findingId]
