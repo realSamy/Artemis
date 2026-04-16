@@ -27,7 +27,13 @@ export const authConfig = {
       }
 
       if (pathname.startsWith('/api/')) {
-        if (pathname.startsWith('/api/auth') || pathname.startsWith('/api/setup') || pathname.startsWith('/api/alerts-webhook')) {
+        if (
+          pathname.startsWith('/api/auth') ||
+          pathname.startsWith('/api/setup') ||
+          pathname.startsWith('/api/alerts-webhook') ||
+          pathname.startsWith('/api/integrations/jira/webhook') ||
+          pathname.startsWith('/api/integrations/slack/interactive')
+        ) {
           return true
         }
         if (!auth?.user) {

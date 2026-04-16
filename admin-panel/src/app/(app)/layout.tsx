@@ -13,7 +13,7 @@ export default async function AppShellLayout({ children }: { children: React.Rea
 
   return (
     <div
-      className={`flex min-h-0 flex-1 overflow-hidden border border-zinc-800 bg-[#0a0a0b] shadow-2xl shadow-black/50 ring-1 ring-white/[0.05] ${SHELL}`}
+      className={`flex min-h-0 flex-1 overflow-hidden border border-zinc-800 bg-[#0a0a0b] shadow-2xl shadow-black/50 ring-1 ring-white/5 ${SHELL}`}
     >
       <AutoRefresh interval={15000} />
       <Sidebar badges={badges} shellRadiusClass={SHELL} />

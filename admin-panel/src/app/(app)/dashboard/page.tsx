@@ -251,7 +251,7 @@ export default async function DashboardPage() {
                 <div>
                   <p className="text-xs font-medium text-zinc-500">Pipeline load</p>
                   <p className="mt-1 flex items-center gap-2 text-lg font-semibold text-zinc-900">
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-[#bef264] ring-1 ring-lime-700/25" />
+                    <span className="h-2 w-2 shrink-0 rounded-full bg-primary ring-1 ring-lime-700/25" />
                     CVE queue · {cveQueued}
                   </p>
                 </div>
