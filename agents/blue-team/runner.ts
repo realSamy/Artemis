@@ -23,9 +23,12 @@ const MAX_BACKOFF_MS = 15 * 60 * 1000 // 15 minutes max
 
 async function runMonitoringCycle(
   runner: InstanceType<typeof InMemoryRunner>,
-  sessionId: string,
-  userId: string
 ): Promise<boolean> {
+  const session = await runner.sessionService.createSession({
+    appName: 'artemis-blueteam',
+    userId: 'system',
+  })
+
   const message = createUserContent(
     'Run a monitoring cycle: drain the Redis alerts, fetch recent Wazuh alerts (severity >= 6, latest), correlate them, classify incidents, and suggest detection improvements.'
   )        
@@ -33,11 +36,10 @@ async function runMonitoringCycle(
   let hitRateLimit = false
 
   for await (const event of runner.runAsync({
-    userId,
-    sessionId,
+    userId: session.userId,
+    sessionId: session.id,
     newMessage: message,
   })) {
-    // Detect 429 rate limit errors
     if (event.errorCode === '429' || event.errorMessage?.includes('exhausted')) {
       hitRateLimit = true
       logger.warn('Gemini API rate limit hit, will back off')
@@ -64,18 +66,11 @@ async function main() {
     appName: 'artemis-blueteam',
   })
 
-  const session = await runner.sessionService.createSession({
-    appName: 'artemis-blueteam',
-    userId: 'system',
-  })
-
-  logger.info(`Session created: ${session.id}`)
-
   let currentDelay = BASE_POLL_MS
 
   while (true) {
     try {
-      const rateLimited = await runMonitoringCycle(runner, session.id, session.userId)
+      const rateLimited = await runMonitoringCycle(runner)
       if (rateLimited) {
         currentDelay = Math.min(currentDelay * 2, MAX_BACKOFF_MS)
         logger.warn(`Rate limited — backing off to ${currentDelay / 1000}s`)

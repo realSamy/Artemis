@@ -14,8 +14,9 @@
 7. [Codebase Anatomy & Subsystems](#7-codebase-anatomy--subsystems)
 8. [Agent Configurations](#8-agent-configurations)
 9. [Environment Configuration Reference](#9-environment-configuration-reference)
-10. [Troubleshooting](#10-troubleshooting)
-11. [License](#11-license)
+10. [Integrations (Slack & Jira)](#10-integrations-slack--jira)
+11. [Troubleshooting](#11-troubleshooting)
+12. [License](#12-license)
 
 ---
 
@@ -157,8 +158,50 @@ By default, supplying `OLLAMA_API_BASE` shifts generation execution across to an
 | `NVD_API_KEY` | No | — | NVD credential structure. |
 | `GITHUB_TOKEN` | No | — | GITHUB credential structure. |
 | `SHODAN_API_KEY` | No | — | SHODAN reconnaissance credential structure. |
+| `JIRA_CLIENT_ID` | No* | — | Atlassian OAuth 2.0 client ID for Jira Cloud. Required to use Jira integration. |
+| `JIRA_CLIENT_SECRET` | No* | — | Atlassian OAuth client secret (pair with `JIRA_CLIENT_ID`). |
+| `JIRA_REDIRECT_URI` | No | `{NEXTAUTH_URL}/api/integrations/jira/callback` | Must match the callback URL configured in the Atlassian developer app. |
+| `SLACK_CLIENT_ID` | No* | — | Slack app client ID. Required to use Slack integration. |
+| `SLACK_CLIENT_SECRET` | No* | — | Slack app client secret. |
+| `SLACK_SIGNING_SECRET` | No* | — | Verifies Slack interactive requests. Strongly recommended in production; see [integrations-docs/INTEGRATIONS.md](integrations-docs/INTEGRATIONS.md). |
+| `SLACK_REDIRECT_URI` | No | `{NEXTAUTH_URL}/api/integrations/slack/callback` | Must match the OAuth redirect URL in the Slack app settings. |
 
-## 10. Troubleshooting
+\*Required only if you enable that integration.
+
+## 10. Integrations (Slack & Jira)
+
+Athenix can push **security incidents** and **human-in-the-loop approval requests** into external workflows: **Jira Cloud** for ticketing and traceability, and **Slack** for real-time alerts and **Approve / Deny** buttons that update the approval queue without opening the dashboard.
+
+### What each integration does
+
+- **Jira**: When an incident is recorded, the system can create a Jira issue in a configured project (summary prefixed with `[Artemis]`). Links are stored so resolving the issue in Jira can mark the incident resolved in Athenix, and resolving the incident can move the Jira issue toward **Done**.
+- **Slack**: Subscribes to the same event stream: incident posts (blocks + dashboard links) and approval requests with interactive actions. Slack **Signing Secret** secures the interactive endpoint.
+
+### How it is wired
+
+1. **OAuth** in the admin panel stores workspace tokens in PostgreSQL (`jira_connections`, `slack_connections` — see migration `db/migrations/006_integrations.sql`).
+2. **Redis** channels `new_incident` and `approval_queue` carry lightweight JSON payloads when incidents and approvals are created.
+3. On server startup, the admin panel **Node** runtime runs an **integration dispatcher** (`admin-panel/src/instrumentation.ts` → `lib/integrations/dispatcher.ts`) that subscribes to Redis and calls Jira/Slack helpers.
+
+For production, expose **HTTPS** URLs for OAuth callbacks, Slack **Interactivity** (`/api/integrations/slack/interactive`), and the **Jira webhook** (`/api/integrations/jira/webhook`).
+
+### Configure in the UI
+
+After setting environment variables from `.env.example`, sign in to the admin panel:
+
+1. Open **Settings → Integrations** (`/integrations`).
+2. Use **Jira** → *Connect Jira* to run Atlassian OAuth, then set **Project key** and **Issue type** on the connection card.
+3. Use **Slack** → *Add to Slack*, then set the **Channel ID**, notification toggles, and (for private channels) invite the bot.
+
+### Deeper documentation
+
+Step-by-step vendor console setup (Atlassian app scopes, Slack manifest, webhooks, troubleshooting, and manual sync API) lives here:
+
+**[integrations-docs/INTEGRATIONS.md](integrations-docs/INTEGRATIONS.md)**
+
+A copy of the Slack app manifest for “Create from manifest” is at [integrations-docs/slack-manifest.json](integrations-docs/slack-manifest.json) (adjust redirect and interactivity URLs before use).
+
+## 11. Troubleshooting
 
 ### Container Networking Abstractions
 When attempting to interface the `agents` Docker Container to a localized host-based LLM instance (Ollama), standard loopback URLs (`http://localhost`) fail resulting in timeouts. Configure your environment variable as `OLLAMA_API_BASE=http://host.docker.internal:11434`. This safely bridges container logic explicitly towards the host machine executing the Local Client.
@@ -172,5 +215,5 @@ If components within the Admin Panel crash emitting React Hydration mismatch log
 ### SSE Stream Connection Resource Limits
 When navigating actively across `Campaign` detail routes featuring Auto Refresh cycles, browser networking rules can quickly throttle request limits. Athenix leverages precise React Transitions to deprecate heavy requests minimizing overlapping HTTP connection allocations against underlying Live Feeds. Modifications directly onto Dashboard components should rigorously obey `useTransition` and un-mount lifecycle evaluations when bridging Redis Event channels avoiding complete UI dead-locks.
 
-## 11. License
+## 12. License
 Private — All rights reserved.

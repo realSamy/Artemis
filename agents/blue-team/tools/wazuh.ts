@@ -58,23 +58,24 @@ async function wazuhFetch(path: string): Promise<any> {
 export const getAlertsTool = new FunctionTool({
   name: 'get_wazuh_alerts',
   description:
-    'Fetch security alerts from the SIEM database. Features full security telemetry including vulnerabilities, attacks, and path traversals.',
+    'Fetch security alerts from the SIEM database. Returns structured metadata (no raw logs) to keep context manageable.',
   parameters: z.object({
     minSeverity: z.number().optional().describe('Minimum severity level of alert (1 to 15, default 6)'),
-    limit: z.number().optional().describe('Max entries to return (default 100)'),
+    limit: z.number().optional().describe('Max entries to return (default 50, max 50)'),
   }),
   execute: async ({ minSeverity, limit }) => {
+    const cap = Math.min(limit ?? 50, 50)
     try {
       const dbResult = await db.query(
-        `SELECT timestamp, agent_name, rule_id, rule_description, severity, src_ip, dst_ip, raw_log
+        `SELECT id, timestamp, agent_name, rule_id, rule_description, rule_mitre, severity, src_ip, dst_ip
          FROM siem_alerts
          WHERE severity >= $1
          ORDER BY timestamp DESC
          LIMIT $2`,
-        [minSeverity ?? 6, limit ?? 100]
+        [minSeverity ?? 6, cap]
       )
 
-      return { data: { items: dbResult.rows } }
+      return { data: { items: dbResult.rows, total: dbResult.rowCount } }
     } catch (err) {
       logger.error('get_wazuh_alerts failed', { error: String(err) })
       return { error: `get_wazuh_alerts failed: ${(err as Error).message}` }
