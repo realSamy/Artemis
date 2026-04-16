@@ -11,5 +11,5 @@ pool.on('error', (err) => {
 })
 
 export const db = {
-  query: (text: string, params?: unknown[]) => pool.query(text, params),
+  query: <R extends pg.QueryResultRow = any>(text: string, params?: unknown[]) => pool.query<R>(text, params),
 }

@@ -1,4 +1,4 @@
-export type AppUserRole = 'admin' | 'analyst' | 'readonly'
+export type AppUserRole = 'admin' | 'analyst' | 'readonly' | 'pentester'
 
 declare module 'next-auth' {
   interface Session {

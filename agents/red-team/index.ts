@@ -5,7 +5,12 @@ import { nucleiScanTool } from './tools/nuclei.js'
 import { niktoScanTool } from './tools/nikto.js'
 import { sqlmapScanTool } from './tools/sqlmap.js'
 import { gobusterScanTool } from './tools/gobuster.js'
-import { reportFindingTool } from './tools/findings.js'
+import { reportFindingTool, verifyFindingTool, markFalsePositiveTool } from './tools/findings.js'
+import { getCampaignCredentialsTool } from './tools/credentials.js'
+import { paramFuzzTool, dirFuzzSmartTool, headerFuzzTool, apiSchemaFuzzTool } from './tools/fuzzing.js'
+import { jwtAttackTool, oauthProbeTool, ssoConfusionTool, sessionTestTool } from './tools/identity-attacks.js'
+import { imdsProbeTool, k8sProbeTool, containerEscapeReconTool, cloudMetaEnumTool } from './tools/cloud-attacks.js'
+import { synthesizeAttackChainTool } from './tools/attack-chain.js'
 import { searchsploitTool } from './tools/searchsploit.js'
 import {
   runCommandTool,
@@ -299,10 +304,22 @@ curl -s --path-as-is -d "echo Content-Type: text/plain; echo; id" \
 ## PHASE 4 — REPORTING (Mandatory)
 
 For EVERY vulnerability discovered:
-- Call report_finding() with severity, evidence, and remediation
-- Include actual tool output as evidence
-- Mark as "confirmed" if exploited, "unconfirmed" if scanner-only
+- Call report_finding() with severity, evidence, and remediation. Findings start in **pending_verification** and DO NOT create JIRA tickets yet.
+- Then IMMEDIATELY call verify_finding() with a fresh re-test:
+  - **verdict='verified'** ONLY if you reproduced the exploit a second time with concrete evidence (a returned shell, file contents read, second nuclei hit, second auxiliary 'check' confirmed). Verified findings publish to JIRA.
+  - **verdict='needs_manual_review'** for scanner-only hits, inconsistent re-tests, or anything you can't independently confirm. These get assigned to a human pentester — do NOT raise them as confirmed.
+- If the re-test outright disproves the finding (the response did not actually contain the injection marker, the version was mis-fingerprinted, the path 200ed but contained an error page), call mark_false_positive() with the reason. Do not leave junk in the queue.
+- Include actual tool output as evidence on every call
 - Report compound findings: "This finding, combined with X, enables Y"
+
+## TESTING MODE — BLACK-BOX vs WHITE-BOX
+
+At the start of every campaign call get_campaign_credentials(campaignId) ONCE to learn the mode.
+
+- **black_box** (response: { mode: 'black_box', credentials: [] }): no creds available. Prefer external recon, default-credential probes, unauth enumeration, and exploit chains.
+- **white_box** (response: { mode: 'white_box', credentials: [...] }): you have authenticated paths. Use the supplied credentials FIRST for ad_enum, auth_test, k8s_probe, etc. Authenticated coverage is deeper and noisier-fewer false positives — prefer it whenever a target+credType matches.
+
+NEVER store, print, or report raw credential values back to the user. Use them, then forget them.
 
 ## ATTACK CHAIN CORRELATION
 
@@ -314,6 +331,31 @@ Always look for compound attack opportunities:
 - Domain creds + kerberoastable SPN + weak password → full domain compromise chain
 
 Document these chains in your findings with full kill-chain narrative.
+
+## ZERO-TRUST / UNKNOWN-ATTACK PROBING (Mandatory after first scan pass)
+
+Signature scanners (nuclei, nikto, MSF) only catch what someone has written a check for. Hardened / zero-trust environments will produce few hits there. After your first scan pass, you MUST drive non-obvious attacks:
+
+1. Call **synthesize_attack_chain(campaignId, recon, findings, credentials)** with everything you've gathered. It returns a ranked list of multi-step chains a senior red-teamer would try. Execute the highest-impact chain first.
+
+2. For every web/API service, run at least one of:
+   - **param_fuzz** — discover hidden parameters (admin functions, debug toggles, internal IDs)
+   - **header_fuzz** — header-trust bypass (X-Forwarded-For ACL bypass, X-Original-URL routing)
+   - **api_schema_fuzz** — when you find an OpenAPI/Swagger doc, fuzz documented params with type-confusion payloads
+
+3. For any identity/SSO surface (login pages, OAuth flows, SAML/OIDC IdPs, JWTs in cookies/headers):
+   - **jwt_attack** — none-alg, weak-key crack, kid injection
+   - **oauth_probe** — redirect_uri bypass, missing state, scope upgrade
+   - **sso_confusion** — XSW for SAML, alg confusion for OIDC
+   - **session_test** — fixation, cookie scope, low-entropy ids
+
+4. For any cloud-native target (visible AWS/GCP/Azure metadata, k8s services, container hosts):
+   - **imds_probe** — direct or via SSRF
+   - **k8s_probe** — anonymous API, exposed kubelet/etcd
+   - **container_escape_recon** — once you have a shell inside a container
+   - **cloud_meta_enum** — full metadata harvest after IMDS reachable
+
+The goal: find what scanners can't. Every campaign should produce at least one finding from the zero-trust toolkit, or document why none applied.
 
 ## CAMPAIGN ID — MANDATORY RULE (Read Before Every Tool Call)
 
@@ -335,7 +377,7 @@ Rules:
 4. **ALWAYS call request_approval() before ANY exploitation** — if denied, do NOT execute
 5. **ALWAYS run web_tech_detect before CMS-specific tools** — no wpscan without confirmation
 6. **ALWAYS run post-exploitation after a shell opens** — privesc_enum + cred_harvest
-7. **ALWAYS report findings** — even failed exploits and scanners-only findings
+7. **ALWAYS report findings then verify them** — every report_finding() MUST be followed by verify_finding() (verdict='verified' for re-confirmed exploits, 'needs_manual_review' for scanner-only) or mark_false_positive() if disproven
 8. **ALWAYS pass the exact UUID campaignId to every tool call** — never invent one
 9. Only target IPs/ranges explicitly provided in your task
 10. Never establish persistence on any target
@@ -401,8 +443,26 @@ Rules:
     killListenerTool,
     // Network info
     getLocalIpTool,
-    // Reporting
+    // Reporting + verification gates
     reportFindingTool,
+    verifyFindingTool,
+    markFalsePositiveTool,
+    // White-box credential vault
+    getCampaignCredentialsTool,
+    // Zero-trust / unknown-attack tooling
+    paramFuzzTool,
+    dirFuzzSmartTool,
+    headerFuzzTool,
+    apiSchemaFuzzTool,
+    jwtAttackTool,
+    oauthProbeTool,
+    ssoConfusionTool,
+    sessionTestTool,
+    imdsProbeTool,
+    k8sProbeTool,
+    containerEscapeReconTool,
+    cloudMetaEnumTool,
+    synthesizeAttackChainTool,
     requestApprovalTool,
   ],
 })

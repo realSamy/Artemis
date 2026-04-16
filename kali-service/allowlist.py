@@ -40,6 +40,10 @@ _BASE_ALLOWED = {
     "python3", "python", "bash", "sh",
     # Netexec (crackmapexec successor)
     "netexec", "crackmapexec",
+    # Identity / token attacks
+    "jwt_tool", "jwt-tool",
+    # Cloud / container probes
+    "kubectl", "kubeletctl", "peirates",
 }
 
 # Allow operators to extend the allowlist without code changes:
@@ -68,6 +72,10 @@ HIGH_RISK_COMMANDS = {
     "responder",
     "netexec",
     "crackmapexec",
+    "jwt_tool",
+    "jwt-tool",
+    "kubeletctl",
+    "peirates",
 }
 
 BLOCKED_FLAGS = {

@@ -13,11 +13,36 @@ interface FindingCardProps {
   status: string
 }
 
+function statusLabel(status: string): string {
+  switch (status) {
+    case 'pending_verification': return 'pending verification'
+    case 'needs_manual_review': return 'needs review'
+    case 'false_positive': return 'false positive'
+    default: return status
+  }
+}
+
+function statusClass(status: string): string {
+  switch (status) {
+    case 'verified':
+    case 'remediated':
+      return 'text-emerald-700'
+    case 'open':
+    case 'pending_verification':
+    case 'needs_manual_review':
+      return 'text-amber-700'
+    case 'false_positive':
+      return 'text-zinc-400 line-through'
+    default:
+      return 'text-zinc-600'
+  }
+}
+
 export function FindingCard({
   title, affectedHost, affectedService, severity, cvssScore, cveId, createdAt, status,
 }: FindingCardProps) {
   return (
-    <div className="space-y-3 rounded-[1.25rem] border border-zinc-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
+    <div className="space-y-3 rounded-lg border border-zinc-200/90 bg-white p-5 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="truncate text-sm font-semibold text-zinc-900">{title}</h3>
@@ -35,17 +60,7 @@ export function FindingCard({
             {cveId}
           </span>
         )}
-        <span
-          className={
-            status === 'open'
-              ? 'font-medium text-amber-700'
-              : status === 'remediated'
-                ? 'font-medium text-emerald-700'
-                : 'font-medium text-zinc-600'
-          }
-        >
-          {status}
-        </span>
+        <span className={'font-medium ' + statusClass(status)}>{statusLabel(status)}</span>
         <span className="ml-auto tabular-nums text-zinc-400">{formatDate(createdAt)}</span>
       </div>
     </div>

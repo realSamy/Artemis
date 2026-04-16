@@ -13,6 +13,8 @@ CREATE TABLE campaigns (
                   CHECK (status IN ('queued','running','paused','completed','failed')),
   max_risk_level  TEXT NOT NULL DEFAULT 'high'
                   CHECK (max_risk_level IN ('low','medium','high','critical')),
+  testing_mode    TEXT NOT NULL DEFAULT 'black_box'
+                  CHECK (testing_mode IN ('black_box','white_box')),
   created_by      TEXT NOT NULL,
   started_at      TIMESTAMPTZ,
   ended_at        TIMESTAMPTZ,
@@ -22,27 +24,38 @@ CREATE TABLE campaigns (
 
 -- ── Findings ──────────────────────────────────────────────────────
 CREATE TABLE findings (
-  id               UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  campaign_id      UUID NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
-  cve_id           TEXT,
-  title            TEXT NOT NULL,
-  description      TEXT NOT NULL,
-  affected_host    TEXT NOT NULL,
-  affected_service TEXT NOT NULL,
-  cvss_score       NUMERIC(4,1) NOT NULL,
-  severity         TEXT NOT NULL
-                   CHECK (severity IN ('info','low','medium','high','critical')),
-  evidence         JSONB NOT NULL DEFAULT '{}',
-  remediation      TEXT NOT NULL,
-  status           TEXT NOT NULL DEFAULT 'open'
-                   CHECK (status IN ('open','accepted_risk','remediated')),
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  id                     UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  campaign_id            UUID NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  cve_id                 TEXT,
+  title                  TEXT NOT NULL,
+  description            TEXT NOT NULL,
+  affected_host          TEXT NOT NULL,
+  affected_service       TEXT NOT NULL,
+  cvss_score             NUMERIC(4,1) NOT NULL,
+  severity               TEXT NOT NULL
+                         CHECK (severity IN ('info','low','medium','high','critical')),
+  evidence               JSONB NOT NULL DEFAULT '{}',
+  remediation            TEXT NOT NULL,
+  status                 TEXT NOT NULL DEFAULT 'pending_verification'
+                         CHECK (status IN (
+                           'pending_verification','needs_manual_review','verified',
+                           'false_positive','open','accepted_risk','remediated'
+                         )),
+  verification_attempts  INTEGER NOT NULL DEFAULT 0,
+  verification_evidence  JSONB NOT NULL DEFAULT '{}',
+  assigned_reviewer      UUID REFERENCES users(id),
+  reviewed_at            TIMESTAMPTZ,
+  reviewed_by            UUID REFERENCES users(id),
+  review_notes           TEXT,
+  created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at             TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_findings_campaign ON findings(campaign_id);
 CREATE INDEX idx_findings_severity ON findings(severity);
 CREATE INDEX idx_findings_created  ON findings(created_at DESC);
+CREATE INDEX idx_findings_status_review
+  ON findings(status) WHERE status IN ('pending_verification','needs_manual_review');
 
 -- ── CVE Queue ─────────────────────────────────────────────────────
 CREATE TABLE cve_queue (
@@ -90,17 +103,22 @@ CREATE TABLE network_hosts (
 
 -- ── Incidents ─────────────────────────────────────────────────────
 CREATE TABLE incidents (
-  id               UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  title            TEXT NOT NULL,
-  description      TEXT NOT NULL,
-  severity         TEXT NOT NULL CHECK (severity IN ('info','low','medium','high','critical')),
-  status           TEXT NOT NULL DEFAULT 'open'
-                   CHECK (status IN ('open','investigating','resolved','false_positive')),
-  alert_ids        TEXT[] NOT NULL DEFAULT '{}',
-  mitre_techniques TEXT[] NOT NULL DEFAULT '{}',
-  affected_hosts   TEXT[] NOT NULL DEFAULT '{}',
-  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  resolved_at      TIMESTAMPTZ
+  id                     UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  title                  TEXT NOT NULL,
+  description            TEXT NOT NULL,
+  severity               TEXT NOT NULL CHECK (severity IN ('info','low','medium','high','critical')),
+  status                 TEXT NOT NULL DEFAULT 'pending_verification'
+                         CHECK (status IN (
+                           'pending_verification','verified','open','investigating',
+                           'resolved','false_positive'
+                         )),
+  alert_ids              TEXT[] NOT NULL DEFAULT '{}',
+  mitre_techniques       TEXT[] NOT NULL DEFAULT '{}',
+  affected_hosts         TEXT[] NOT NULL DEFAULT '{}',
+  verification_evidence  JSONB NOT NULL DEFAULT '{}',
+  behavioral_anomalies   JSONB NOT NULL DEFAULT '[]',
+  created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  resolved_at            TIMESTAMPTZ
 );
 
 -- ── SIEM Alerts (TimescaleDB hypertable) ─────────────────────────
@@ -158,7 +176,7 @@ CREATE TABLE IF NOT EXISTS users (
   password_hash TEXT NOT NULL,
   name          TEXT NOT NULL,
   role          TEXT NOT NULL DEFAULT 'admin'
-                CHECK (role IN ('admin','analyst','readonly')),
+                CHECK (role IN ('admin','analyst','pentester','readonly')),
   image_url     TEXT,
   created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -223,3 +241,59 @@ CREATE TABLE IF NOT EXISTS approval_slack_map (
 );
 
 CREATE INDEX IF NOT EXISTS idx_approval_slack_map_approval ON approval_slack_map(approval_id);
+
+-- ── Campaign Credentials (white-box vault) ───────────────────────
+CREATE TABLE IF NOT EXISTS campaign_credentials (
+  id                UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  campaign_id       UUID NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  target_host       TEXT NOT NULL,
+  cred_type         TEXT NOT NULL
+                    CHECK (cred_type IN ('ssh','winrm','http_basic','ad_domain','api_token','database')),
+  username          TEXT NOT NULL,
+  encrypted_secret  BYTEA NOT NULL,
+  iv                BYTEA NOT NULL,
+  auth_tag          BYTEA NOT NULL,
+  metadata          JSONB NOT NULL DEFAULT '{}',
+  created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  created_by        UUID REFERENCES users(id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_campaign_creds_campaign ON campaign_credentials(campaign_id);
+CREATE INDEX IF NOT EXISTS idx_campaign_creds_lookup
+  ON campaign_credentials(campaign_id, target_host, cred_type);
+
+-- ── Agent Behavioral Baselines ───────────────────────────────────
+CREATE TABLE IF NOT EXISTS agent_baselines (
+  id              UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  agent_id        TEXT NOT NULL,
+  metric_name     TEXT NOT NULL
+                  CHECK (metric_name IN (
+                    'process_set','login_hour_distribution','network_dest_diversity',
+                    'file_write_rate','parent_child_pairs'
+                  )),
+  baseline_value  JSONB NOT NULL,
+  window_start    TIMESTAMPTZ NOT NULL,
+  window_end      TIMESTAMPTZ NOT NULL,
+  sample_count    INTEGER NOT NULL,
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (agent_id, metric_name)
+);
+
+CREATE INDEX IF NOT EXISTS idx_baselines_agent ON agent_baselines(agent_id);
+
+-- ── Behavioral Anomalies ─────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS behavioral_anomalies (
+  id            UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  agent_id      TEXT NOT NULL,
+  anomaly_type  TEXT NOT NULL,
+  severity      TEXT NOT NULL CHECK (severity IN ('info','low','medium','high','critical')),
+  evidence      JSONB NOT NULL DEFAULT '{}',
+  baseline_ref  JSONB NOT NULL DEFAULT '{}',
+  detected_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  incident_id   UUID REFERENCES incidents(id) ON DELETE SET NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_anomalies_agent_time
+  ON behavioral_anomalies(agent_id, detected_at DESC);
+CREATE INDEX IF NOT EXISTS idx_anomalies_unlinked
+  ON behavioral_anomalies(detected_at DESC) WHERE incident_id IS NULL;

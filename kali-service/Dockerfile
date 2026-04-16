@@ -27,6 +27,10 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     snmp snmp-mibs-downloader \
     # ── Active Directory ──
     bloodhound \
+    # ── Identity / token attacks ──
+    jwt-tool \
+    # ── Cloud / container tooling ──
+    kubectl \
     # ── SSL/TLS ──
     sslscan testssl.sh \
     # ── Network utilities ──
@@ -48,6 +52,10 @@ RUN go install github.com/hahwul/dalfox/v2@latest
 
 # Install Python-based AD tools
 RUN pip3 install bloodhound --break-system-packages
+
+# Install cloud/container zero-trust tools
+RUN go install github.com/cyberark/kubeletctl@latest \
+ && pip3 install peirates --break-system-packages || true
 
 WORKDIR /app
 COPY requirements.txt .
