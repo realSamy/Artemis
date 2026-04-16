@@ -5,6 +5,9 @@ import { fileURLToPath } from 'node:url'
 const __dirname = dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: resolve(__dirname, '../../../.env') })
 
+import { setupTelemetry } from '../shared/telemetry.js'
+setupTelemetry('blue-team');
+
 if (process.env.WAZUH_VERIFY_SSL === 'false') {
   process.env.NODE_TLS_REJECT_UNAUTHORIZED = '0'
 }

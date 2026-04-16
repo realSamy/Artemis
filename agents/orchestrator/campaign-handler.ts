@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: resolve(__dirname, '../../../.env') })
-
+import { setupTelemetry } from '../shared/telemetry.js'
+setupTelemetry('campaign-handler');
 // Do not exit the process on stray rejections — that leaves Redis jobs stuck and campaigns "queued" forever.
 // Log loudly so you can fix the root cause without killing the consumer loop.
 process.on('uncaughtException', (err) => {
