@@ -14,6 +14,7 @@ import { FunctionTool } from '@google/adk'
 import { z } from 'zod/v4'
 import { kesExec } from '../../shared/kes-client.js'
 import { createLogger } from '../../shared/logger.js'
+import { pickFirstCredential } from '../lib/cred-resolver.js'
 
 const logger = createLogger('red_team_agent')
 
@@ -39,6 +40,17 @@ Output includes: domain name, users, groups, computers, password policy, SPNs.`,
   }),
   execute: async ({ dcIp, domain, username, password, ntlmHash, campaignId }) => {
     const start = Date.now()
+
+    if (campaignId && !username && !password && !ntlmHash) {
+      const vaulted = await pickFirstCredential(campaignId, { targetHost: dcIp, credType: 'ad_domain' })
+        ?? await pickFirstCredential(campaignId, { credType: 'ad_domain' })
+      if (vaulted) {
+        username = vaulted.username
+        password = vaulted.secret
+        const md = vaulted.metadata as { domain?: string }
+        if (!domain && md.domain) domain = md.domain
+      }
+    }
 
     const results: Record<string, string> = {}
 

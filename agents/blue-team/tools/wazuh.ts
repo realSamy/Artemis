@@ -43,7 +43,7 @@ async function getToken(): Promise<string> {
   }
 }
 
-async function wazuhFetch(path: string): Promise<any> {
+export async function wazuhFetch(path: string): Promise<any> {
   const token = await getToken()
   const url = `${WAZUH_URL}${path}`
   const res = await fetch(url, {

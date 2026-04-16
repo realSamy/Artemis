@@ -5,7 +5,7 @@ import { getAuthSecret } from '@/lib/auth-secret'
 import { db } from '@/lib/db'
 import bcrypt from 'bcryptjs'
 
-export type UserRole = 'admin' | 'analyst' | 'readonly'
+export type UserRole = 'admin' | 'analyst' | 'readonly' | 'pentester'
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
   ...authConfig,

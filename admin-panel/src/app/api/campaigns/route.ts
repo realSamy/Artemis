@@ -3,6 +3,18 @@ import { db } from '@/lib/db'
 import { v4 as uuid } from 'uuid'
 import { ensureRedisConnected } from '@/lib/redis-client'
 import { auth } from '@/lib/auth'
+import { encryptSecret } from '@/lib/crypto'
+
+const VALID_CRED_TYPES = ['ssh', 'winrm', 'http_basic', 'ad_domain', 'api_token', 'database'] as const
+type CredType = (typeof VALID_CRED_TYPES)[number]
+
+interface IncomingCredential {
+  targetHost: string
+  credType: CredType
+  username: string
+  secret: string
+  metadata?: { domain?: string; port?: number }
+}
 
 export async function GET(req: NextRequest) {
   const { searchParams } = req.nextUrl
@@ -33,18 +45,70 @@ export async function POST(req: NextRequest) {
   const createdBy = session.user.email || (session.user as any).username || session.user.name || 'unknown'
 
   const body = await req.json()
-  const { name, targetScope, maxRiskLevel, enableCveTesting } = body
+  const { name, targetScope, maxRiskLevel, enableCveTesting, testingMode, credentials } = body
 
   if (!name || !targetScope?.length) {
     return NextResponse.json({ error: 'name and targetScope are required' }, { status: 400 })
   }
 
+  const mode: 'black_box' | 'white_box' = testingMode === 'white_box' ? 'white_box' : 'black_box'
+  const credsToPersist: IncomingCredential[] = []
+  if (mode === 'white_box' && Array.isArray(credentials)) {
+    for (const c of credentials as IncomingCredential[]) {
+      if (!c || typeof c !== 'object') continue
+      if (!c.targetHost || !c.username || !c.secret) {
+        return NextResponse.json({ error: 'credential rows require targetHost, username, secret' }, { status: 400 })
+      }
+      if (!VALID_CRED_TYPES.includes(c.credType)) {
+        return NextResponse.json({ error: `invalid credType: ${c.credType}` }, { status: 400 })
+      }
+      credsToPersist.push(c)
+    }
+  }
+
   const id = uuid()
   await db.query(
-    `INSERT INTO campaigns (id, name, target_scope, max_risk_level, created_by, status)
-     VALUES ($1, $2, $3, $4, $5, 'queued')`,
-    [id, name, targetScope, maxRiskLevel ?? 'high', createdBy]
+    `INSERT INTO campaigns (id, name, target_scope, max_risk_level, testing_mode, created_by, status)
+     VALUES ($1, $2, $3, $4, $5, $6, 'queued')`,
+    [id, name, targetScope, maxRiskLevel ?? 'high', mode, createdBy]
   )
+
+  const createdByUserId = (session.user as { id?: string }).id ?? null
+
+  for (const c of credsToPersist) {
+    try {
+      const enc = encryptSecret(c.secret)
+      await db.query(
+        `INSERT INTO campaign_credentials
+           (id, campaign_id, target_host, cred_type, username, encrypted_secret, iv, auth_tag, metadata, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)`,
+        [
+          uuid(),
+          id,
+          c.targetHost.trim(),
+          c.credType,
+          c.username.trim(),
+          enc.ciphertext,
+          enc.iv,
+          enc.authTag,
+          JSON.stringify(c.metadata ?? {}),
+          createdByUserId,
+        ]
+      )
+    } catch (err) {
+      console.error('[campaigns] credential encryption/insert failed:', err)
+      try { await db.query('DELETE FROM campaign_credentials WHERE campaign_id = $1', [id]) } catch {}
+      try { await db.query('DELETE FROM campaigns WHERE id = $1', [id]) } catch {}
+      return NextResponse.json(
+        {
+          error:
+            'Could not encrypt/persist credentials. Ensure ATHENIX_MASTER_KEY is set to a 32-byte hex value.',
+          detail: err instanceof Error ? err.message : String(err),
+        },
+        { status: 500 }
+      )
+    }
+  }
 
   const payload = {
     campaignId: id,
@@ -52,6 +116,7 @@ export async function POST(req: NextRequest) {
     targetScope,
     maxRiskLevel: maxRiskLevel ?? 'high',
     enableCveTesting: enableCveTesting ?? true,
+    testingMode: mode,
     createdBy,
   }
 
@@ -60,6 +125,11 @@ export async function POST(req: NextRequest) {
     await redis.rpush('queue:campaign_requests', JSON.stringify(payload))
   } catch (err) {
     console.error('[campaigns] Redis rpush failed:', err)
+    try {
+      await db.query('DELETE FROM campaign_credentials WHERE campaign_id = $1', [id])
+    } catch (credErr) {
+      console.error('[campaigns] Credential rollback failed:', credErr)
+    }
     try {
       await db.query('DELETE FROM campaigns WHERE id = $1', [id])
     } catch (delErr) {
@@ -75,5 +145,8 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  return NextResponse.json({ id, status: 'queued', enableCveTesting: enableCveTesting ?? true }, { status: 201 })
+  return NextResponse.json(
+    { id, status: 'queued', enableCveTesting: enableCveTesting ?? true, testingMode: mode },
+    { status: 201 }
+  )
 }

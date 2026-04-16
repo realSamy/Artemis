@@ -1,6 +1,7 @@
 import Redis from 'ioredis'
 import { syncIncidentToJira } from './jira-sync'
 import { notifySlackIncident, notifySlackApproval } from './slack-notify'
+import { syncFindingToJira, notifySlackFinding } from './finding-sync'
 import { db } from '../db'
 
 const REDIS_URL = process.env.REDIS_URL ?? 'redis://localhost:6379'
@@ -23,11 +24,14 @@ export function startIntegrationDispatcher() {
     console.log('[integrations] Redis subscriber connected')
   })
 
-  subscriber.subscribe('new_incident', 'approval_queue').then(() => {
-    console.log('[integrations] Dispatcher listening on: new_incident, approval_queue')
-  }).catch((err: unknown) => {
-    console.error('[integrations] Failed to subscribe:', err)
-  })
+  subscriber
+    .subscribe('new_incident', 'approval_queue', 'new_finding', 'finding_needs_review')
+    .then(() => {
+      console.log('[integrations] Dispatcher listening on: new_incident, approval_queue, new_finding, finding_needs_review')
+    })
+    .catch((err: unknown) => {
+      console.error('[integrations] Failed to subscribe:', err)
+    })
 
   subscriber.on('message', async (channel: string, message: string) => {
     console.log(`[integrations] Received message on channel: ${channel}`)
@@ -42,11 +46,30 @@ export function startIntegrationDispatcher() {
         console.log('[integrations] Processing approval_queue:', data.approvalId)
         await handleApprovalRequest(data)
         console.log('[integrations] approval_queue processed successfully')
+      } else if (channel === 'new_finding') {
+        console.log('[integrations] Processing new_finding:', data.findingId)
+        await handleVerifiedFinding(data)
+        console.log('[integrations] new_finding processed successfully')
+      } else if (channel === 'finding_needs_review') {
+        console.log('[integrations] Processing finding_needs_review:', data.findingId)
+        await handleFindingNeedsReview(data)
+        console.log('[integrations] finding_needs_review processed successfully')
       }
     } catch (err) {
       console.error(`[integrations] Error handling ${channel}:`, err)
     }
   })
+}
+
+async function handleVerifiedFinding(data: { findingId: string }) {
+  if (!data?.findingId) return
+  await syncFindingToJira(data.findingId)
+  await notifySlackFinding(data.findingId, 'verified')
+}
+
+async function handleFindingNeedsReview(data: { findingId: string }) {
+  if (!data?.findingId) return
+  await notifySlackFinding(data.findingId, 'needs_review')
 }
 
 async function handleNewIncident(data: {

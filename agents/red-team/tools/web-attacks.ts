@@ -16,6 +16,7 @@ import { z } from 'zod/v4'
 import { kesExec } from '../../shared/kes-client.js'
 import { createLogger } from '../../shared/logger.js'
 import { buildTargetUrl } from '../lib/port-protocol.js'
+import { resolveCredentials } from '../lib/cred-resolver.js'
 
 const logger = createLogger('red_team_agent')
 
@@ -244,12 +245,18 @@ Use BEFORE trying brute-force — these bypasses are faster and stealthier.`,
       ['guest', 'guest'],
     ]
 
-    for (const [user, pass] of defaultCreds) {
+    const credList: Array<[string, string]> = [...defaultCreds] as Array<[string, string]>
+    if (campaignId) {
+      const vaulted = await resolveCredentials(campaignId, { targetHost: target, credType: 'http_basic' })
+      for (const c of vaulted) credList.unshift([c.username, c.secret])
+    }
+
+    for (const [user, pass] of credList) {
       const cmd = `${curlBase} -X POST -d "${usernameField}=${user}&${passwordField}=${pass}" -L "${loginUrl}"`
       const result = await kesExec(cmd, 12)
       if (isLoggedIn(result.stdout)) {
         results.push({
-          test: `default_creds:${user}:${pass}`,
+          test: `creds:${user}:${pass}`,
           result: 'bypass',
           evidence: result.stdout.slice(0, 300),
         })

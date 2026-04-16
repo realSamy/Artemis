@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Crosshair, Info, ListChecks, Radar, ScanLine, Zap, Flame, ShieldOff, CheckCircle2 } from 'lucide-react'
+import { ArrowLeft, Crosshair, Info, ListChecks, Radar, ScanLine, Zap, Flame, ShieldOff, CheckCircle2, Eye, EyeOff, KeyRound, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
@@ -15,18 +15,87 @@ const fieldClass = cn(fieldBase, 'mt-2')
 
 const labelClass = 'text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-500'
 
+type CredType = 'ssh' | 'winrm' | 'http_basic' | 'ad_domain' | 'api_token' | 'database'
+
+interface CredentialMeta {
+  domain: string
+  port: string
+}
+
+interface CredentialRow {
+  localId: string
+  targetHost: string
+  credType: CredType
+  username: string
+  secret: string
+  metadata: CredentialMeta
+}
+
+const CRED_TYPES: Array<{ value: CredType; label: string }> = [
+  { value: 'ssh', label: 'SSH' },
+  { value: 'winrm', label: 'WinRM' },
+  { value: 'http_basic', label: 'HTTP basic' },
+  { value: 'ad_domain', label: 'Active Directory' },
+  { value: 'api_token', label: 'API token' },
+  { value: 'database', label: 'Database' },
+]
+
 export default function NewCampaignPage() {
   const router = useRouter()
   const [name, setName] = useState('')
   const [scope, setScope] = useState('')
   const [maxRisk, setMaxRisk] = useState('high')
   const [cveTesting, setCveTesting] = useState(true)
+  const [testingMode, setTestingMode] = useState<'black_box' | 'white_box'>('black_box')
+  const [credentials, setCredentials] = useState<CredentialRow[]>([])
+  const [revealed, setRevealed] = useState<Record<string, boolean>>({})
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const addCredential = () => {
+    setCredentials(prev => [
+      ...prev,
+      {
+        localId: crypto.randomUUID(),
+        targetHost: '',
+        credType: 'ssh',
+        username: '',
+        secret: '',
+        metadata: { domain: '', port: '' },
+      },
+    ])
+  }
+
+  const updateCredential = (localId: string, patch: Partial<CredentialRow>) => {
+    setCredentials(prev => prev.map(c => (c.localId === localId ? { ...c, ...patch } : c)))
+  }
+
+  const updateCredentialMeta = (localId: string, patch: Partial<CredentialMeta>) => {
+    setCredentials(prev =>
+      prev.map(c => (c.localId === localId ? { ...c, metadata: { ...c.metadata, ...patch } } : c)),
+    )
+  }
+
+  const removeCredential = (localId: string) => {
+    setCredentials(prev => prev.filter(c => c.localId !== localId))
+  }
+
+  const toggleReveal = (localId: string) => {
+    setRevealed(prev => ({ ...prev, [localId]: !prev[localId] }))
+  }
 
   async function handleSubmit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault()
     if (!name.trim() || !scope.trim()) return
+
+    if (testingMode === 'white_box') {
+      for (const c of credentials) {
+        if (!c.targetHost.trim() || !c.username.trim() || !c.secret) {
+          setError('Every credential row needs a target host, username, and secret.')
+          return
+        }
+      }
+    }
 
     setError(null)
     setSubmitting(true)
@@ -42,6 +111,20 @@ export default function NewCampaignPage() {
             .filter(Boolean),
           maxRiskLevel: maxRisk,
           enableCveTesting: cveTesting,
+          testingMode,
+          credentials:
+            testingMode === 'white_box'
+              ? credentials.map(c => ({
+                  targetHost: c.targetHost.trim(),
+                  credType: c.credType,
+                  username: c.username.trim(),
+                  secret: c.secret,
+                  metadata: {
+                    domain: c.metadata.domain.trim() || undefined,
+                    port: c.metadata.port.trim() ? parseInt(c.metadata.port, 10) : undefined,
+                  },
+                }))
+              : [],
         }),
       })
       const data = await res.json().catch(() => ({}))
@@ -132,6 +215,161 @@ export default function NewCampaignPage() {
                   rows={3}
                 />
               </div>
+
+              <div>
+                <p className={labelClass}>Testing mode</p>
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {([
+                    { value: 'black_box', label: 'Black-box', desc: 'No credentials — external perspective only.', Icon: EyeOff },
+                    { value: 'white_box', label: 'White-box', desc: 'Provide creds for authenticated tests.',     Icon: KeyRound },
+                  ] as const).map(({ value, label, desc, Icon }) => {
+                    const selected = testingMode === value
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setTestingMode(value)}
+                        className={cn(
+                          'flex items-center gap-3 rounded-xl border px-4 py-3.5 text-left transition-all',
+                          selected
+                            ? 'border-zinc-900 bg-zinc-900 text-white shadow-sm'
+                            : 'border-zinc-200 bg-white hover:border-zinc-300 hover:bg-zinc-50/60',
+                        )}
+                      >
+                        <span className={cn('flex h-9 w-9 shrink-0 items-center justify-center rounded-lg', selected ? 'bg-white/10' : 'bg-zinc-100')}>
+                          <Icon className={cn('h-4 w-4', selected ? 'text-white' : 'text-zinc-700')} aria-hidden />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className={cn('block text-sm font-semibold', selected ? 'text-white' : 'text-zinc-900')}>{label}</span>
+                          <span className={cn('block text-xs leading-relaxed', selected ? 'text-zinc-300' : 'text-zinc-500')}>{desc}</span>
+                        </span>
+                        {selected && <CheckCircle2 className="h-4 w-4 shrink-0 text-white" aria-hidden />}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              {testingMode === 'white_box' && (
+                <div className="rounded-xl border border-zinc-200 bg-zinc-50/50 p-4 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-semibold text-zinc-900">Target credentials</p>
+                      <p className="mt-1 text-xs leading-relaxed text-zinc-500">
+                        Secrets are AES-256-GCM encrypted with the server master key before persistence. Only decrypted in-memory during red-team execution.
+                      </p>
+                    </div>
+                    <Button type="button" variant="secondary" onClick={addCredential} className="shrink-0">
+                      <Plus className="h-4 w-4" aria-hidden />
+                      Add
+                    </Button>
+                  </div>
+
+                  {credentials.length === 0 ? (
+                    <p className="rounded-lg border border-dashed border-zinc-300 bg-white px-3 py-4 text-center text-xs text-zinc-500">
+                      No credentials yet. Add at least one to enable authenticated testing paths.
+                    </p>
+                  ) : (
+                    <div className="space-y-4">
+                      {credentials.map((c, idx) => (
+                        <div key={c.localId} className="rounded-xl border border-zinc-200 bg-white p-4 space-y-3">
+                          <div className="flex items-center justify-between">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-zinc-600">Credential #{idx + 1}</p>
+                            <button
+                              type="button"
+                              onClick={() => removeCredential(c.localId)}
+                              className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                              Remove
+                            </button>
+                          </div>
+                          <div className="grid gap-3 sm:grid-cols-2">
+                            <div>
+                              <label className={labelClass}>Target host</label>
+                              <input
+                                type="text"
+                                value={c.targetHost}
+                                onChange={e => updateCredential(c.localId, { targetHost: e.target.value })}
+                                className={fieldClass}
+                                placeholder="10.0.1.50 or dc01.corp.local"
+                              />
+                            </div>
+                            <div>
+                              <label className={labelClass}>Credential type</label>
+                              <select
+                                value={c.credType}
+                                onChange={e => updateCredential(c.localId, { credType: e.target.value as CredType })}
+                                className={fieldClass}
+                              >
+                                {CRED_TYPES.map(t => (
+                                  <option key={t.value} value={t.value}>{t.label}</option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className={labelClass}>Username</label>
+                              <input
+                                type="text"
+                                value={c.username}
+                                onChange={e => updateCredential(c.localId, { username: e.target.value })}
+                                className={fieldClass}
+                                autoComplete="off"
+                                placeholder="administrator"
+                              />
+                            </div>
+                            <div>
+                              <label className={labelClass}>Secret</label>
+                              <div className="relative">
+                                <input
+                                  type={revealed[c.localId] ? 'text' : 'password'}
+                                  value={c.secret}
+                                  onChange={e => updateCredential(c.localId, { secret: e.target.value })}
+                                  className={cn(fieldClass, 'pr-10')}
+                                  autoComplete="new-password"
+                                  placeholder="••••••••"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => toggleReveal(c.localId)}
+                                  className="absolute inset-y-0 right-2 my-auto flex h-7 w-7 items-center justify-center rounded-md text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600"
+                                  aria-label={revealed[c.localId] ? 'Hide secret' : 'Reveal secret'}
+                                >
+                                  {revealed[c.localId] ? <EyeOff className="h-4 w-4" aria-hidden /> : <Eye className="h-4 w-4" aria-hidden />}
+                                </button>
+                              </div>
+                            </div>
+                            {(c.credType === 'ad_domain' || c.credType === 'winrm') && (
+                              <div>
+                                <label className={labelClass}>Domain</label>
+                                <input
+                                  type="text"
+                                  value={c.metadata.domain}
+                                  onChange={e => updateCredentialMeta(c.localId, { domain: e.target.value })}
+                                  className={fieldClass}
+                                  placeholder="corp.local"
+                                />
+                              </div>
+                            )}
+                            {(c.credType === 'ssh' || c.credType === 'winrm' || c.credType === 'database' || c.credType === 'http_basic') && (
+                              <div>
+                                <label className={labelClass}>Port (optional)</label>
+                                <input
+                                  type="number"
+                                  value={c.metadata.port}
+                                  onChange={e => updateCredentialMeta(c.localId, { port: e.target.value })}
+                                  className={fieldClass}
+                                  placeholder="22"
+                                />
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div>
                 <p className={labelClass}>Max risk level</p>
