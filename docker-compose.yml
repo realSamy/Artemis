@@ -128,9 +128,9 @@ services:
       # Prefer Gemini inside Docker unless you set ARTEMIS_LLM_PROVIDER=ollama in .env (host .env is used for compose variable substitution).
       ARTEMIS_LLM_PROVIDER: ${ARTEMIS_LLM_PROVIDER:-auto}
       # When using Ollama on the Docker host from this container:
-      OLLAMA_API_BASE: ${OLLAMA_AGENTS_OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_API_BASE: ${OLLAMA_AGENTS_OLLAMA_URL:-http://172.17.0.1:11434}
     extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "172.17.0.1:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy
@@ -141,6 +141,7 @@ services:
     networks:
       - artemis-net
     restart: unless-stopped
+
 
 
 
