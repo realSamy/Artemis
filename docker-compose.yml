@@ -20,8 +20,9 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-artemis}
       POSTGRES_USER: ${POSTGRES_USER:-artemis}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-artemis_db_secret}
+      PGPORT: 5433
     ports:
-      - "5432:5432"
+        - "5433:5433"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./db/migrations:/docker-entrypoint-initdb.d
@@ -89,10 +90,10 @@ services:
       context: ./admin-panel
       dockerfile: Dockerfile
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-artemis}:${POSTGRES_PASSWORD:-artemis_db_secret}@postgres:5432/${POSTGRES_DB:-artemis}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-artemis}:${POSTGRES_PASSWORD:-artemis_db_secret}@postgres:5433/${POSTGRES_DB:-artemis}
       REDIS_URL: redis://redis:6379
       NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-change_this_to_a_strong_random_secret}
-      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:3000}
+      NEXTAUTH_URL: ${NEXTAUTH_URL:-http://localhost:5173}
       JIRA_CLIENT_ID: ${JIRA_CLIENT_ID:-}
       JIRA_CLIENT_SECRET: ${JIRA_CLIENT_SECRET:-}
       JIRA_REDIRECT_URI: ${JIRA_REDIRECT_URI:-}
@@ -101,7 +102,7 @@ services:
       SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:-}
       SLACK_REDIRECT_URI: ${SLACK_REDIRECT_URI:-}
     ports:
-      - "3000:3000"
+      - "5173:5173"
     networks:
       - artemis-net
     depends_on:
@@ -120,7 +121,7 @@ services:
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-artemis}:${POSTGRES_PASSWORD:-artemis_db_secret}@postgres:5432/${POSTGRES_DB:-artemis}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-artemis}:${POSTGRES_PASSWORD:-artemis_db_secret}@postgres:5433/${POSTGRES_DB:-artemis}
       REDIS_URL: redis://redis:6379
       KES_URL: http://kali-service:8001
       WAZUH_API_URL: https://wazuh-manager:55000
@@ -140,3 +141,9 @@ services:
     networks:
       - artemis-net
     restart: unless-stopped
+
+
+
+
+
+

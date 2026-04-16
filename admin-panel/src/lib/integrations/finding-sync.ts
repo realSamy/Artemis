@@ -2,7 +2,7 @@ import { db } from '../db'
 import { getActiveJiraConnections, createIssue } from '../jira'
 import { getActiveSlackConnections, postMessage } from '../slack'
 
-const APP_URL = process.env.NEXTAUTH_URL || 'http://localhost:3000'
+const APP_URL = process.env.NEXTAUTH_URL || 'http://localhost:5173'
 
 interface FindingRow {
   id: string

@@ -1,10 +1,10 @@
 networks:
   target-net:
     external: true
-    name: athenix_target-net
+    name: htf_target-net
   artemis-net:
     external: true
-    name: athenix_artemis-net
+    name: htf_artemis-net
 
 services:
 

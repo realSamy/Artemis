@@ -8,7 +8,7 @@ import {
   buildIncidentBlocks,
 } from '../slack'
 
-const APP_URL = process.env.NEXTAUTH_URL || 'http://localhost:3000'
+const APP_URL = process.env.NEXTAUTH_URL || 'http://localhost:5173'
 
 export async function notifySlackApproval(approval: {
   approvalId: string

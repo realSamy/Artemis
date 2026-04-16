@@ -1,7 +1,7 @@
 import pg from 'pg'
 
 const pool = new pg.Pool({
-  connectionString: process.env.DATABASE_URL ?? 'postgresql://artemis:artemis_db_secret@localhost:5432/artemis',
+  connectionString: process.env.DATABASE_URL ?? 'postgresql://artemis:artemis_db_secret@localhost:5433/artemis',
   max: 10,
   idleTimeoutMillis: 30000,
 })
