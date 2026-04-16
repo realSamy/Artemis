@@ -27,10 +27,6 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
     snmp snmp-mibs-downloader \
     # ── Active Directory ──
     bloodhound \
-    # ── Identity / token attacks ──
-    jwt-tool \
-    # ── Cloud / container tooling ──
-    kubectl \
     # ── SSL/TLS ──
     sslscan testssl.sh \
     # ── Network utilities ──
@@ -50,12 +46,12 @@ RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y \
 ENV PATH="/root/go/bin:${PATH}"
 RUN go install github.com/hahwul/dalfox/v2@latest
 
-# Install Python-based AD tools
-RUN pip3 install bloodhound --break-system-packages
-
-# Install cloud/container zero-trust tools
-RUN go install github.com/cyberark/kubeletctl@latest \
- && pip3 install peirates --break-system-packages || true
+# Install Python-based AD and web tools
+RUN pip3 install bloodhound droopescan --break-system-packages
+RUN git clone https://github.com/ticarpi/jwt_tool /opt/jwt_tool && \
+    python3 -m pip install -r /opt/jwt_tool/requirements.txt --break-system-packages && \
+    chmod +x /opt/jwt_tool/jwt_tool.py && \
+    ln -s /opt/jwt_tool/jwt_tool.py /usr/local/bin/jwt_tool
 
 WORKDIR /app
 COPY requirements.txt .

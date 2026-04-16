@@ -14,6 +14,17 @@ interface ParentChildPair {
 interface ProcessSetBaseline {
   processes: string[]
   parent_child_pairs: ParentChildPair[]
+  cmd_entropies?: Record<string, { avg: number; max: number; count: number }>
+}
+
+function calculateEntropy(str: string): number {
+  if (!str || str.length === 0) return 0
+  const chars = new Map<string, number>()
+  for (const c of str) chars.set(c, (chars.get(c) || 0) + 1)
+  return [...chars.values()].reduce((sum, count) => {
+    const p = count / str.length
+    return sum - p * Math.log2(p)
+  }, 0)
 }
 
 interface LoginHistogram {
@@ -47,18 +58,31 @@ Run this for each active agent on a daily cycle (or once after onboarding) so an
       const proc = p as { name?: string; pid?: number }
       if (proc.pid && proc.name) parentMap.set(proc.pid, proc.name)
     }
+    const cmdEntropies = new Map<string, number[]>()
     for (const p of procRows) {
-      const proc = p as { name?: string; ppid?: number }
+      const proc = p as { name?: string; ppid?: number; cmd?: string }
       const parent = proc.ppid != null ? parentMap.get(proc.ppid) : undefined
       if (parent && proc.name) {
         const key = `${parent}->${proc.name}`
         pairs.set(key, { parent, child: proc.name })
       }
+      if (proc.name && proc.cmd) {
+        const entArr = cmdEntropies.get(proc.name) ?? []
+        entArr.push(calculateEntropy(proc.cmd))
+        cmdEntropies.set(proc.name, entArr)
+      }
+    }
+
+    const entropyMap: Record<string, { avg: number; max: number; count: number }> = {}
+    for (const [name, vals] of cmdEntropies.entries()) {
+      const sum = vals.reduce((a, b) => a + b, 0)
+      entropyMap[name] = { avg: sum / vals.length, max: Math.max(...vals), count: vals.length }
     }
 
     const processSet: ProcessSetBaseline = {
       processes: [...procSet],
       parent_child_pairs: [...pairs.values()],
+      cmd_entropies: entropyMap,
     }
 
     const loginRows = await db.query<{ hour: string; count: string }>(
@@ -77,6 +101,19 @@ Run this for each active agent on a daily cycle (or once after onboarding) so an
       histogram.total_samples += c
     }
 
+    const ubaRows = await db.query<{ username: string; ips: string }>(
+      `SELECT raw_log->>'user' AS username, string_agg(DISTINCT src_ip::text, ',') AS ips
+         FROM siem_alerts
+        WHERE agent_id = $1
+          AND timestamp >= $2
+          AND (rule_description ILIKE '%login%' OR rule_description ILIKE '%authentication%')
+          AND raw_log->>'user' IS NOT NULL
+        GROUP BY 1`,
+      [agentId, windowStart],
+    )
+    const userIps: Record<string, string[]> = {}
+    for (const r of ubaRows.rows) if (r.username) userIps[r.username] = r.ips.split(',')
+
     const netRows = await db.query<{ count: string }>(
       `SELECT COUNT(DISTINCT dst_ip)::TEXT AS count
          FROM siem_alerts
@@ -86,6 +123,17 @@ Run this for each active agent on a daily cycle (or once after onboarding) so an
       [agentId, windowStart],
     )
     const netDiversity = parseInt(netRows.rows[0]?.count ?? '0', 10)
+
+    const internalSmbRows = await db.query<{ count: string }>(
+      `SELECT COUNT(DISTINCT dst_ip)::TEXT AS count
+         FROM siem_alerts
+        WHERE agent_id = $1
+          AND timestamp >= $2
+          AND dst_ip IS NOT NULL
+          AND dst_port IN (135, 445)`,
+      [agentId, windowStart],
+    )
+    const smbPeers = parseInt(internalSmbRows.rows[0]?.count ?? '0', 10)
 
     const fimRows = await db.query<{ count: string }>(
       `SELECT COUNT(*)::TEXT AS count
@@ -103,7 +151,8 @@ Run this for each active agent on a daily cycle (or once after onboarding) so an
     const upserts: Array<{ metric: string; value: unknown; samples: number }> = [
       { metric: 'process_set', value: processSet, samples },
       { metric: 'login_hour_distribution', value: histogram, samples: histogram.total_samples },
-      { metric: 'network_dest_diversity', value: { unique_destinations: netDiversity, window_days: days }, samples: netDiversity },
+      { metric: 'user_ip_baseline', value: { user_ips: userIps }, samples: Object.keys(userIps).length },
+      { metric: 'network_dest_diversity', value: { unique_destinations: netDiversity, smb_peers: smbPeers, window_days: days }, samples: netDiversity },
       { metric: 'file_write_rate', value: { events_per_day: fimRate, window_days: days }, samples: fimWrites },
       { metric: 'parent_child_pairs', value: { pairs: processSet.parent_child_pairs }, samples: processSet.parent_child_pairs.length },
     ]
@@ -183,12 +232,24 @@ Returns the anomalies for inclusion in incident verification evidence.`,
       }
       const newPairs: string[] = []
       for (const p of procs) {
-        const proc = p as { name?: string; ppid?: number }
+        const proc = p as { name?: string; ppid?: number; cmd?: string }
         if (proc.name && !baselineProcs.has(proc.name)) unseen.push(proc.name)
         const parent = proc.ppid != null ? parentMap.get(proc.ppid) : undefined
         if (parent && proc.name) {
           const key = `${parent}->${proc.name}`
           if (!baselinePairs.has(key)) newPairs.push(key)
+        }
+        if (proc.name && proc.cmd && processBaseline.cmd_entropies && processBaseline.cmd_entropies[proc.name]) {
+          const base = processBaseline.cmd_entropies[proc.name]
+          const ent = calculateEntropy(proc.cmd)
+          if (base.count > 5 && ent > base.max + 0.5) {
+             anomalies.push({
+               anomaly_type: 'obfuscated_command',
+               severity: 'high',
+               evidence: { process: proc.name, cmd: proc.cmd, entropy: ent.toFixed(2), avg_baseline: base.avg.toFixed(2) },
+               baseline_ref: { base_max: base.max.toFixed(2), sample_count: base.count }
+             })
+          }
         }
       }
       const uniqueUnseen = [...new Set(unseen)]
@@ -248,6 +309,33 @@ Returns the anomalies for inclusion in incident verification evidence.`,
       }
     }
 
+    const ubaBaseline = baselineMap.get('user_ip_baseline') as { user_ips: Record<string, string[]> } | undefined
+    if (ubaBaseline) {
+      const recentUbaLogins = await db.query<{ username: string; ip: string }>(
+        `SELECT raw_log->>'user' AS username, src_ip::text AS ip
+           FROM siem_alerts
+          WHERE agent_id = $1
+            AND timestamp >= $2
+            AND (rule_description ILIKE '%login%' OR rule_description ILIKE '%authentication%')
+            AND raw_log->>'user' IS NOT NULL
+            AND src_ip IS NOT NULL`,
+        [agentId, since],
+      )
+      for (const r of recentUbaLogins.rows) {
+        if (r.username && r.ip) {
+          const knownIps = ubaBaseline.user_ips[r.username] || []
+          if (knownIps.length > 0 && !knownIps.includes(r.ip)) {
+            anomalies.push({
+              anomaly_type: 'impossible_travel_or_new_ip',
+              severity: 'high',
+              evidence: { user: r.username, anomalous_ip: r.ip },
+              baseline_ref: { known_ips: knownIps },
+            })
+          }
+        }
+      }
+    }
+
     const fileBaseline = baselineMap.get('file_write_rate') as { events_per_day: number } | undefined
     if (fileBaseline) {
       const recentFim = await db.query<{ count: string }>(
@@ -273,9 +361,15 @@ Returns the anomalies for inclusion in incident verification evidence.`,
     const netBaseline = baselineMap.get('network_dest_diversity') as { unique_destinations: number } | undefined
     if (netBaseline) {
       const uniquePorts = new Set<string>()
+      const smbPeers = new Set<string>()
       for (const p of ports) {
         const port = p as { remote_ip?: string; remote_port?: number; state?: string }
-        if (port.remote_ip && port.state === 'established') uniquePorts.add(port.remote_ip)
+        if (port.remote_ip && port.state === 'established') {
+            uniquePorts.add(port.remote_ip)
+            if (port.remote_port === 445 || port.remote_port === 135) {
+                smbPeers.add(port.remote_ip)
+            }
+        }
       }
       if (netBaseline.unique_destinations > 0 && uniquePorts.size > netBaseline.unique_destinations * 3) {
         anomalies.push({
@@ -283,6 +377,15 @@ Returns the anomalies for inclusion in incident verification evidence.`,
           severity: 'high',
           evidence: { current_unique: uniquePorts.size, sample: [...uniquePorts].slice(0, 20) },
           baseline_ref: { baseline_unique: netBaseline.unique_destinations },
+        })
+      }
+      const baseSmb = (netBaseline as any).smb_peers || 0;
+      if (baseSmb > 0 && smbPeers.size > baseSmb * 4 && smbPeers.size > 5) {
+        anomalies.push({
+          anomaly_type: 'lateral_movement_smb_spike',
+          severity: 'critical',
+          evidence: { smb_peer_count: smbPeers.size, peers: [...smbPeers].slice(0, 20) },
+          baseline_ref: { baseline_smb_peers: baseSmb },
         })
       }
     }
