@@ -5,7 +5,7 @@ networks:
     driver: bridge
     ipam:
       config:
-        - subnet: 172.30.0.0/24
+        - subnet: 10.42.0.0/24
 
 volumes:
   postgres_data:
@@ -141,6 +141,7 @@ services:
     networks:
       - artemis-net
     restart: unless-stopped
+
 
 
 
