@@ -80,9 +80,19 @@ when available, as they provide parsed output.`,
 
     const start = Date.now()
 
-    let execCmd = command.trim()
-    if (!execCmd.startsWith('bash -c') && !execCmd.startsWith('sh -c')) {       
-      execCmd = `bash -c ${JSON.stringify(command)}`
+    const cleaned = command
+      .split('\n')
+      .filter(line => !/^\s*#/.test(line))
+      .join('\n')
+      .trim()
+
+    if (!cleaned) {
+      return { stdout: '', stderr: 'Command was empty after stripping comment lines.', returncode: 1, timedOut: false }
+    }
+
+    let execCmd = cleaned
+    if (!execCmd.startsWith('bash -c') && !execCmd.startsWith('sh -c')) {
+      execCmd = `bash -c ${JSON.stringify(cleaned)}`
     }
 
     const result = await kesExec(execCmd, timeout ?? 60)

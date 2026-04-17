@@ -22,6 +22,7 @@ import { auditToolTitle, formatAuditAgentName } from '@/lib/audit-tool-labels'
 import { CampaignReportsFeed } from '@/components/campaign-reports-feed'
 import { AutoRefresh } from '@/components/auto-refresh'
 import { RunningTimer } from '@/components/running-timer'
+import { AbortCampaignButton } from '@/components/abort-campaign-button'
 
 async function getCampaign(id: string) {
   try {
@@ -185,8 +186,23 @@ export default async function CampaignDetailPage({ params }: { params: Promise<{
                 </div>
               </div>
             )}
+            {(campaign.status === 'running' || campaign.status === 'queued') && (
+              <AbortCampaignButton campaignId={id} />
+            )}
           </div>
         </div>
+
+        {campaign.error_message && (campaign.status === 'failed' || campaign.status === 'aborted') && (
+          <div className={cn(
+            'rounded-xl border px-4 py-3 text-sm',
+            campaign.status === 'aborted'
+              ? 'border-amber-200 bg-amber-50 text-amber-900'
+              : 'border-red-200 bg-red-50 text-red-800'
+          )}>
+            <p className="font-semibold">{campaign.status === 'aborted' ? 'Campaign aborted' : 'Campaign failed'}</p>
+            <p className="mt-1 text-xs leading-relaxed opacity-90">{campaign.error_message as string}</p>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <OverviewStat

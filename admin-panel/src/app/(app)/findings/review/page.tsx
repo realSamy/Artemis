@@ -26,7 +26,7 @@ interface FindingRow {
 
 async function getReviewQueue(): Promise<{ pending: FindingRow[]; recent: FindingRow[] }> {
   try {
-    const pendingRes = await db.query<FindingRow>(
+    const pendingRes = await db.query(
       `SELECT id, title, description, severity, cvss_score, affected_host, affected_service,
               evidence, verification_evidence, status, assigned_reviewer, created_at, campaign_id
          FROM findings
@@ -34,7 +34,7 @@ async function getReviewQueue(): Promise<{ pending: FindingRow[]; recent: Findin
         ORDER BY created_at DESC
         LIMIT 50`
     )
-    const recentRes = await db.query<FindingRow>(
+    const recentRes = await db.query(
       `SELECT id, title, description, severity, cvss_score, affected_host, affected_service,
               evidence, verification_evidence, status, assigned_reviewer, created_at, campaign_id
          FROM findings
@@ -50,7 +50,7 @@ async function getReviewQueue(): Promise<{ pending: FindingRow[]; recent: Findin
 
 async function getPentesters() {
   try {
-    const res = await db.query<{ id: string; name: string; username: string; email: string }>(
+    const res = await db.query(
       `SELECT id, name, username, email FROM users WHERE role IN ('pentester','analyst','admin') ORDER BY name`
     )
     return res.rows

@@ -77,7 +77,7 @@ export const updateCampaignTool = new FunctionTool({
   description: 'Update the status of an existing campaign.',
   parameters: z.object({
     campaignId: z.string().describe('UUID of the campaign to update'),
-    status: z.enum(['queued', 'running', 'paused', 'completed', 'failed']).describe('New campaign status'),
+    status: z.enum(['queued', 'running', 'paused', 'completed', 'failed', 'aborted']).describe('New campaign status'),
     message: z.string().optional().describe('Optional status message'),
   }),
   execute: async ({ campaignId, status, message }) => {

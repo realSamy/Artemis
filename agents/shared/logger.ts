@@ -45,8 +45,8 @@ export function createLogger(agentName: string) {
       const id = uuid()
       const timestamp = new Date().toISOString()
       const raw = campaignId ?? process.env.ARTEMIS_ACTIVE_CAMPAIGN_ID ?? null
-      const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-      const finalCampaignId = raw && UUID_RE.test(raw) ? raw : null
+      const UUID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/i
+      const finalCampaignId = (raw && UUID_RE.test(raw)) ? raw : null
 
       try {
         await db.query(

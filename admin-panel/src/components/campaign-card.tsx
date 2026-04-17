@@ -22,6 +22,7 @@ const STATUS_BADGE: Record<string, string> = {
   completed: 'border border-emerald-200 bg-emerald-50 text-emerald-900',
   failed: 'border border-red-200 bg-red-50 text-red-800',
   paused: 'border border-amber-200 bg-amber-50 text-amber-900',
+  aborted: 'border border-orange-200 bg-orange-50 text-orange-800',
 }
 
 export function CampaignStatusBadge({ status }: { status: string }) {

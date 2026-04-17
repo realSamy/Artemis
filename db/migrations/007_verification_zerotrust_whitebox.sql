@@ -117,6 +117,17 @@ CREATE INDEX IF NOT EXISTS idx_anomalies_unlinked
   ON behavioral_anomalies(detected_at DESC) WHERE incident_id IS NULL;
 
 -- ── Finding ↔ JIRA mapping (verified-finding sync) ─────────────────
+-- ── Campaigns: add 'aborted' status ────────────────────────────────
+ALTER TABLE campaigns DROP CONSTRAINT IF EXISTS campaigns_status_check;
+ALTER TABLE campaigns
+  ADD CONSTRAINT campaigns_status_check
+    CHECK (status IN ('queued','running','paused','completed','failed','aborted'));
+
+-- Add error_message column for failed/aborted campaigns
+ALTER TABLE campaigns
+  ADD COLUMN IF NOT EXISTS error_message TEXT;
+
+-- ── Finding ↔ JIRA mapping (verified-finding sync) ─────────────────
 CREATE TABLE IF NOT EXISTS finding_jira_map (
   id                 UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   finding_id         UUID NOT NULL REFERENCES findings(id) ON DELETE CASCADE,
