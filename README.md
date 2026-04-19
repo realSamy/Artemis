@@ -1,11 +1,11 @@
 # Autonomous Red-Team & Enterprise Monitoring Intelligence System
 
 <p align="center">
-  <img src="assets/github-branding.png" alt="Athenix Branding" width="100%">
+  <img src="assets/github-branding.png" alt="Artemis Branding" width="100%">
 </p>
 
 ## Table of Contents
-1. [About Athenix](#1-about-athenix)
+1. [About Artemis](#1-about-artemis)
 2. [Core Features](#2-core-features)
 3. [Architectural Overview](#3-architectural-overview)
 4. [Prerequisites](#4-prerequisites)
@@ -20,8 +20,8 @@
 
 ---
 
-## 1. About Athenix
-Athenix is a comprehensive, multi-agent AI-powered cybersecurity platform designed for autonomous offensive penetration testing and real-time defensive Security Information and Event Management (SIEM) monitoring. Built upon the Agent Development Kit (ADK) and powered by Large Language Models (such as Google Gemini and local models natively via Ollama), Athenix systematically evaluates network infrastructures, tracks vulnerabilities, and identifies structural defense shortcomings in an automated continuous loop.
+## 1. About Artemis
+Artemis is a comprehensive, multi-agent AI-powered cybersecurity platform designed for autonomous offensive penetration testing and real-time defensive Security Information and Event Management (SIEM) monitoring. Built upon the Agent Development Kit (ADK) and powered by Large Language Models (such as Google Gemini and local models natively via Ollama), Artemis systematically evaluates network infrastructures, tracks vulnerabilities, and identifies structural defense shortcomings in an automated continuous loop.
 
 ## 2. Core Features
 - **Autonomous Penetration Testing**: Deploys a Red Team agent capable of intelligently chaining Kali Linux tooling (e.g., Nmap, Metasploit, SearchSploit, Nuclei, Nikto) over isolated execution services. The agent can asynchronously manage long-running background listeners (like Netcat).
@@ -32,7 +32,7 @@ Athenix is a comprehensive, multi-agent AI-powered cybersecurity platform design
 - **Real-Time SSE Feeds**: Server-Sent Events systematically broadcast live command outputs and agent communication matrices dynamically directly into the Next.js React Dashboard, featuring structured TTY terminal parsing for offensive security proofs.
 
 ## 3. Architectural Overview
-Athenix operates via an explicitly segmented 5-layer technological stack to maintain security, resilience, and horizontal scaling.
+Artemis operates via an explicitly segmented 5-layer technological stack to maintain security, resilience, and horizontal scaling.
 
 - **Layer 5 (Presentation)**: Next.js 15 Application utilizing React App Routers and Server Components. Provides visual dashboards for Alert Triage, Campaign status, and Intelligence queues.
 - **Layer 4 (Agentic Orchestration)**: Google ADK orchestration layer driving four independent Node.js-based LlmAgents (Orchestrator, Red Team, Blue Team, CVE Intel). 
@@ -59,7 +59,7 @@ The production methodology leverages Docker Compose to instantiate the entire un
 ### Initialization
 Clone the repository and prepare the environment template:
 ```bash
-git clone <repo-url> && cd Athenix
+git clone <repo-url> && cd Artemis
 cp .env.example .env
 ```
 Ensure you rigorously configure your variables within `.env` (See the Environment Configuration chapter).
@@ -72,7 +72,7 @@ docker compose up -d --build
 
 Inorder to reset the data
 ```bash
-docker compose stop postgres && docker compose rm -f postgres && docker volume rm athenix_postgres_data
+docker compose stop postgres && docker compose rm -f postgres && docker volume rm Artemis_postgres_data
 docker compose up -d
 ```
 
@@ -132,7 +132,7 @@ Contains architectural configurations.
 
 ## 8. Agent Configurations
 
-Athenix permits precise manipulation of its Large Language Model operations. The core routing algorithm supports an automated hierarchy evaluating configurations provided.
+Artemis permits precise manipulation of its Large Language Model operations. The core routing algorithm supports an automated hierarchy evaluating configurations provided.
 
 By default, supplying `OLLAMA_API_BASE` shifts generation execution across to an internal Ollama container. If inference strictly demands Google Gemini infrastructure, enforce the variable `ARTEMIS_LLM_PROVIDER=gemini`.
 
@@ -170,11 +170,11 @@ By default, supplying `OLLAMA_API_BASE` shifts generation execution across to an
 
 ## 10. Integrations (Slack & Jira)
 
-Athenix can push **security incidents** and **human-in-the-loop approval requests** into external workflows: **Jira Cloud** for ticketing and traceability, and **Slack** for real-time alerts and **Approve / Deny** buttons that update the approval queue without opening the dashboard.
+Artemis can push **security incidents** and **human-in-the-loop approval requests** into external workflows: **Jira Cloud** for ticketing and traceability, and **Slack** for real-time alerts and **Approve / Deny** buttons that update the approval queue without opening the dashboard.
 
 ### What each integration does
 
-- **Jira**: When an incident is recorded, the system can create a Jira issue in a configured project (summary prefixed with `[Artemis]`). Links are stored so resolving the issue in Jira can mark the incident resolved in Athenix, and resolving the incident can move the Jira issue toward **Done**.
+- **Jira**: When an incident is recorded, the system can create a Jira issue in a configured project (summary prefixed with `[Artemis]`). Links are stored so resolving the issue in Jira can mark the incident resolved in Artemis, and resolving the incident can move the Jira issue toward **Done**.
 - **Slack**: Subscribes to the same event stream: incident posts (blocks + dashboard links) and approval requests with interactive actions. Slack **Signing Secret** secures the interactive endpoint.
 
 ### How it is wired
@@ -213,7 +213,7 @@ When conducting migrations manually, failing to apply the files recursively cons
 If components within the Admin Panel crash emitting React Hydration mismatch logic (frequently manifesting as a visible white screen after compiling layout blocks), it implies the Client Browser timezone directly contradicts the Node.js UTC server standard. The project mitigates this utilizing specialized `ClientDate` components for hydration boundaries. Avoid introducing raw Javascript Date evaluation mechanisms.
 
 ### SSE Stream Connection Resource Limits
-When navigating actively across `Campaign` detail routes featuring Auto Refresh cycles, browser networking rules can quickly throttle request limits. Athenix leverages precise React Transitions to deprecate heavy requests minimizing overlapping HTTP connection allocations against underlying Live Feeds. Modifications directly onto Dashboard components should rigorously obey `useTransition` and un-mount lifecycle evaluations when bridging Redis Event channels avoiding complete UI dead-locks.
+When navigating actively across `Campaign` detail routes featuring Auto Refresh cycles, browser networking rules can quickly throttle request limits. Artemis leverages precise React Transitions to deprecate heavy requests minimizing overlapping HTTP connection allocations against underlying Live Feeds. Modifications directly onto Dashboard components should rigorously obey `useTransition` and un-mount lifecycle evaluations when bridging Redis Event channels avoiding complete UI dead-locks.
 
 ## 12. License
 Private — All rights reserved.
