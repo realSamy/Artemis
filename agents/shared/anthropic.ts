@@ -115,10 +115,7 @@ function toAnthropicTools(request: LlmRequest): Array<Record<string, unknown>> {
     .map((declaration: any) => ({
       name: declaration.name,
       description: declaration.description ?? '',
-      input_schema: declaration.parametersJsonSchema ?? declaration.parameters ?? {
-        type: 'object',
-        properties: {},
-      },
+      input_schema: normalizeJsonSchema(declaration.parametersJsonSchema ?? declaration.parameters ?? { type: 'object', properties: {} }),
     }))
 }
 
