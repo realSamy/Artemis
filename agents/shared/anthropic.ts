@@ -88,6 +88,23 @@ function toAnthropicMessages(request: LlmRequest): AnthropicMessage[] {
   return messages
 }
 
+function normalizeJsonSchema(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(normalizeJsonSchema)
+  if (!value || typeof value !== 'object') return value
+
+  const source = value as Record<string, unknown>
+  const normalized: Record<string, unknown> = {}
+  for (const [key, child] of Object.entries(source)) {
+    if (key === 'propertyOrdering' || key === 'nullable') continue
+    if (key === 'type' && typeof child === 'string') {
+      normalized.type = child.toLowerCase()
+    } else {
+      normalized[key] = normalizeJsonSchema(child)
+    }
+  }
+  return normalized
+}
+
 function toAnthropicTools(request: LlmRequest): Array<Record<string, unknown>> {
   const declarations = (request.config?.tools ?? []).flatMap((tool: any) =>
     Array.isArray(tool.functionDeclarations) ? tool.functionDeclarations : [],
