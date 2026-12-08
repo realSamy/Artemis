@@ -224,8 +224,6 @@ export class AnthropicLlm extends BaseLlm {
         candidatesTokenCount: result.usage.output_tokens,
         totalTokenCount: (result.usage.input_tokens ?? 0) + (result.usage.output_tokens ?? 0),
       } as any : undefined,
-      modelVersion: result.model,
-      customMetadata: { anthropicMessageId: result.id },
     }
   }
 
