@@ -48,6 +48,10 @@ function toAnthropicMessages(request: LlmRequest): AnthropicMessage[] {
     const blocks: AnthropicBlock[] = []
 
     for (const part of content.parts ?? []) {
+      if (part.inlineData || part.fileData) {
+        throw new Error('Anthropic provider currently supports text and tool content only; image and file parts are not supported.')
+      }
+
       if (part.text) {
         blocks.push({ type: 'text', text: part.text })
       }
