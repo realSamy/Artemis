@@ -173,8 +173,8 @@ The Claude adapter supports text and ADK function tools. Streaming, multimodal i
 
 | Parameter | Required | Default | Definition |
 |-----------|----------|---------|------------|
-| `GOOGLE_API_KEY` | Yes* | — | Primary Google Studio authentication context. (*Not required strictly under Ollama overrides).* |
-| `GOOGLE_GENAI_API_KEY` | Yes* | — | Required redundancy for Google SDKs. |
+| `GOOGLE_API_KEY` | Required for Gemini | — | Google AI Studio API key. Not required when using Ollama or Anthropic. |
+| `GOOGLE_GENAI_API_KEY` | Required for Gemini | — | Google GenAI API key. Not required when using Ollama or Anthropic. |
 | `GEMINI_MODEL` | Yes | `gemini-2.5-pro` | Name of the generative AI model format. |
 | `ARTEMIS_LLM_PROVIDER` | No | `auto` | Selects the model provider (`auto`, `gemini`, `ollama`, `anthropic`). |
 | `ANTHROPIC_API_KEY` | Required for Anthropic | — | Anthropic API key used by the Claude provider. |
