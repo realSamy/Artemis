@@ -6,19 +6,19 @@
 
 ## Table of Contents
 1. [About Artemis](#1-about-artemis)
-2. [LLM Provider Configuration](#llm-provider-configuration)
-3. [Core Features](#2-core-features)
-4. [Architectural Overview](#3-architectural-overview)
-5. [Prerequisites](#4-prerequisites)
-6. [Docker Deployment Guide](#5-docker-deployment-guide)
-7. [Local Development Deployment](#6-local-development-deployment)
-8. [Codebase Anatomy & Subsystems](#7-codebase-anatomy--subsystems)
-9. [Agent Configurations](#8-agent-configurations)
-10. [Environment Configuration Reference](#9-environment-configuration-reference)
-11. [Integrations (Slack & Jira)](#10-integrations-slack--jira)
-12. [Troubleshooting](#11-troubleshooting)
-13. [License](#12-license)
+2. [Core Features](#2-core-features)
+3. [Architectural Overview](#3-architectural-overview)
+4. [Prerequisites](#4-prerequisites)
+5. [Docker Deployment Guide](#5-docker-deployment-guide)
+6. [Local Development Deployment](#6-local-development-deployment)
+7. [Codebase Anatomy & Subsystems](#7-codebase-anatomy--subsystems)
+8. [Agent Configurations](#8-agent-configurations)
+9. [Environment Configuration Reference](#9-environment-configuration-reference)
+10. [Integrations (Slack & Jira)](#10-integrations-slack--jira)
+11. [Troubleshooting](#11-troubleshooting)
+12. [License](#12-license)
 
+- [LLM Provider Configuration](#llm-provider-configuration)
 ---
 
 ## 1. About Artemis
