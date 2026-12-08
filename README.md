@@ -176,7 +176,9 @@ The Claude adapter supports text and ADK function tools. Streaming, multimodal i
 | `GOOGLE_API_KEY` | Yes* | — | Primary Google Studio authentication context. (*Not required strictly under Ollama overrides).* |
 | `GOOGLE_GENAI_API_KEY` | Yes* | — | Required redundancy for Google SDKs. |
 | `GEMINI_MODEL` | Yes | `gemini-2.5-pro` | Name of the generative AI model format. |
-| `ARTEMIS_LLM_PROVIDER` | No | `auto` | Enforces the API protocol standard (`auto`, `gemini`, `ollama`). |
+| `ARTEMIS_LLM_PROVIDER` | No | `auto` | Selects the model provider (`auto`, `gemini`, `ollama`, `anthropic`). |
+| `ANTHROPIC_API_KEY` | Required for Anthropic | — | Anthropic API key used by the Claude provider. |
+| `ANTHROPIC_MODEL` | No | `claude-sonnet-4-6` | Anthropic Claude model ID. |
 | `OLLAMA_API_BASE` | No | — | Target host URI exposing standard LLM inference completion paths (e.g. `http://host.docker.internal:11434`). |
 | `KES_URL` | No | `http://localhost:8001` | Physical route toward the Kali Container service. |
 | `KES_SECRET` | Yes | — | Encrypted handshake ensuring untrusted execution calls cannot target the Kali layer. |
