@@ -151,14 +151,23 @@ Contains architectural configurations.
 
 ## 8. Agent Configurations
 
-Artemis permits precise manipulation of its Large Language Model operations. The core routing algorithm supports an automated hierarchy evaluating configurations provided.
+Artemis supports Gemini, Ollama, and Anthropic Claude through a single provider setting.
 
-By default, supplying `OLLAMA_API_BASE` shifts generation execution across to an internal Ollama container. If inference strictly demands Google Gemini infrastructure, enforce the variable `ARTEMIS_LLM_PROVIDER=gemini`.
+**Provider selection**:
+1. `ARTEMIS_LLM_PROVIDER=gemini`: use `GEMINI_MODEL` and Google API credentials.
+2. `ARTEMIS_LLM_PROVIDER=ollama`: use `GEMINI_MODEL` as the Ollama model tag and configure `OLLAMA_API_BASE`.
+3. `ARTEMIS_LLM_PROVIDER=anthropic`: use `ANTHROPIC_MODEL` and `ANTHROPIC_API_KEY` to call the Anthropic Messages API directly.
+4. `ARTEMIS_LLM_PROVIDER=auto` (default): preserve existing behavior, selecting Ollama when `OLLAMA_API_BASE` is set and Gemini otherwise.
 
-**Internal Workflow Rules**:
-1. If provider equals `gemini`, `GEMINI_MODEL` assumes standard Google string assignments (`gemini-2.5-pro`).
-2. If provider equals `ollama`, `GEMINI_MODEL` utilizes localized model tags (`llama3`, `minimax-m2.7:cloud`).
-3. If provider equals `auto` (Default), initialization defaults towards Ollama configurations when the API Base parameter exists, cleanly falling back to Gemini appropriately.
+Example Claude configuration:
+
+```dotenv
+ARTEMIS_LLM_PROVIDER=anthropic
+ANTHROPIC_API_KEY=sk-ant-your-api-key
+ANTHROPIC_MODEL=claude-sonnet-4-6
+```
+
+The Claude adapter supports text and ADK function tools. Streaming, multimodal inputs, and ADK live connections are not supported.
 
 ## 9. Environment Configuration Reference
 
